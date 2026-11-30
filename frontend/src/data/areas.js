@@ -17,6 +17,15 @@ export const CATEGORIES = [
   'event',
   'other',
 ];
+export function areaQuery(name, radiusKm, category) {
+  const query = new URLSearchParams({
+    ...AREAS[name],
+    radius: String(radiusKm * 1000),
+  });
+  if (category) query.set('category', category);
+  return query;
+}
+
 export const STATUS_HELP = {
   unverified: 'Submitted by a resident; not independently verified.',
   corroborated:

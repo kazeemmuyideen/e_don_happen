@@ -3,6 +3,7 @@ import { getRepositoryToken } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { NotificationsRepository } from './notifications.repository.js';
 import { NotificationSubscription } from '../entities/notification-subscription.entity.js';
+import { NotificationSubscriptionArea } from '../entities/notification-subscription-area.entity.js';
 import { NotificationDelivery } from '../entities/notification-delivery.entity.js';
 import { DeliveryChannel, DeliveryState } from '../dto/notification-delivery.dto.js';
 
@@ -10,7 +11,9 @@ describe('NotificationsRepository', () => {
   let repository: NotificationsRepository;
   let subscriptionRepo: Partial<Repository<NotificationSubscription>>;
   let deliveryRepo: Partial<Repository<NotificationDelivery>>;
+  let areaRepo: Partial<Repository<NotificationSubscriptionArea>>;
   let mockQueryBuilder: any;
+  let mockAreaQueryBuilder: any;
 
   const mockUserId = 'user-123';
   const mockCategory = 'flooding';
@@ -26,6 +29,22 @@ describe('NotificationsRepository', () => {
       groupBy: vi.fn().mockReturnThis(),
       getRawMany: vi.fn(),
     };
+
+    mockAreaQueryBuilder = {
+      select: vi.fn().mockReturnThis(),
+      addSelect: vi.fn().mockReturnThis(),
+      where: vi.fn().mockReturnThis(),
+      andWhere: vi.fn().mockReturnThis(),
+      getRawMany: vi.fn().mockResolvedValue([]),
+    };
+
+    areaRepo = {
+      find: vi.fn(),
+      create: vi.fn(),
+      save: vi.fn(),
+      delete: vi.fn(),
+      createQueryBuilder: vi.fn().mockReturnValue(mockAreaQueryBuilder),
+    } as any;
 
     subscriptionRepo = {
       find: vi.fn(),
@@ -65,6 +84,10 @@ describe('NotificationsRepository', () => {
         {
           provide: getRepositoryToken(NotificationDelivery),
           useValue: deliveryRepo,
+        },
+        {
+          provide: getRepositoryToken(NotificationSubscriptionArea),
+          useValue: areaRepo,
         },
       ],
     }).compile();
@@ -194,6 +217,9 @@ describe('NotificationsRepository', () => {
       (mockQueryBuilder.getMany as ReturnType<typeof vi.fn>).mockResolvedValue(
         mockSubscriptions as any,
       );
+      (subscriptionRepo.find as ReturnType<typeof vi.fn>).mockResolvedValue(
+        mockSubscriptions as any,
+      );
 
       const result = await repository.findMatchingSubscriptions(
         'flooding',
@@ -233,6 +259,9 @@ describe('NotificationsRepository', () => {
       (mockQueryBuilder.getMany as ReturnType<typeof vi.fn>).mockResolvedValue([
         mockSubscription,
       ] as any);
+      (subscriptionRepo.find as ReturnType<typeof vi.fn>).mockResolvedValue([
+        mockSubscription,
+      ] as any);
 
       const result = await repository.findMatchingSubscriptions(
         'flooding',
@@ -242,6 +271,35 @@ describe('NotificationsRepository', () => {
       );
 
       expect(result).toHaveLength(0);
+    });
+
+    it('should match subscriptions through a secondary area', async () => {
+      const subscription = {
+        userId: 'user-2',
+        category: 'traffic',
+        areaOrRadius: 1,
+        priorityThreshold: 'normal',
+        quietHours: null,
+      };
+      (mockQueryBuilder.getMany as ReturnType<typeof vi.fn>).mockResolvedValue([]);
+      (
+        mockAreaQueryBuilder.getRawMany as ReturnType<typeof vi.fn>
+      ).mockResolvedValue([
+        { userId: 'user-2', category: 'traffic' },
+      ]);
+      (subscriptionRepo.find as ReturnType<typeof vi.fn>).mockResolvedValue([
+        subscription,
+      ] as any);
+
+      const result = await repository.findMatchingSubscriptions(
+        'traffic',
+        6.6018,
+        3.3515,
+        'high',
+      );
+
+      expect(areaRepo.createQueryBuilder).toHaveBeenCalledWith('area');
+      expect(result).toEqual([subscription]);
     });
   });
 

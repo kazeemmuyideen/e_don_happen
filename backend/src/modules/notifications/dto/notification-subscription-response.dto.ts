@@ -1,5 +1,11 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { NotificationSubscription } from '../entities/notification-subscription.entity.js';
+export interface SubscriptionAreaResponse {
+  name?: string | null;
+  latitude: number;
+  longitude: number;
+  areaOrRadius: number;
+}
 
 export class NotificationSubscriptionResponseDto {
   @ApiProperty({ format: 'uuid' })
@@ -27,7 +33,13 @@ export class NotificationSubscriptionResponseDto {
     days?: string[];
   };
 
-  constructor(subscription: NotificationSubscription) {
+  @ApiPropertyOptional({ isArray: true })
+  areas?: SubscriptionAreaResponse[];
+
+  constructor(
+    subscription: NotificationSubscription,
+    areas?: SubscriptionAreaResponse[],
+  ) {
     this.userId = subscription.userId;
     this.category = subscription.category;
     this.areaOrRadius = subscription.areaOrRadius;
@@ -35,5 +47,6 @@ export class NotificationSubscriptionResponseDto {
     this.longitude = subscription.longitude;
     this.priorityThreshold = subscription.priorityThreshold;
     this.quietHours = subscription.quietHours;
+    this.areas = areas;
   }
 }

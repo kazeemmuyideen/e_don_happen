@@ -10,6 +10,7 @@ import {
   Matches,
   ArrayMaxSize,
   IsArray,
+  MaxLength,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
@@ -55,6 +56,35 @@ export class QuietHoursDto {
     { each: true },
   )
   days?: string[];
+}
+
+export class SubscriptionAreaDto {
+  @ApiPropertyOptional({ example: 'Yaba' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  name?: string;
+
+  @ApiProperty({ example: 6.5158 })
+  @Type(() => Number)
+  @IsNumber()
+  @Min(-90)
+  @Max(90)
+  latitude: number;
+
+  @ApiProperty({ example: 3.3711 })
+  @Type(() => Number)
+  @IsNumber()
+  @Min(-180)
+  @Max(180)
+  longitude: number;
+
+  @ApiProperty({ example: 5, description: 'Radius in kilometers' })
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0.1)
+  @Max(100)
+  areaOrRadius: number;
 }
 
 export class CreateNotificationSubscriptionDto {
@@ -114,4 +144,12 @@ export class CreateNotificationSubscriptionDto {
   @ValidateNested()
   @Type(() => QuietHoursDto)
   quietHours?: QuietHoursDto;
+
+  @ApiPropertyOptional({ type: [SubscriptionAreaDto] })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(10)
+  @ValidateNested({ each: true })
+  @Type(() => SubscriptionAreaDto)
+  areas?: SubscriptionAreaDto[];
 }

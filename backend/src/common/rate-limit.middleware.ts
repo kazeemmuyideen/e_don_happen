@@ -27,6 +27,7 @@ export class RateLimitMiddleware implements NestMiddleware {
     if (
       path === '/api/health' ||
       path === '/api/ready' ||
+      path === '/api/metrics' ||
       path.startsWith('/api/webhooks/')
     ) {
       next();

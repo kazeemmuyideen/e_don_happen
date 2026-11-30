@@ -2,7 +2,10 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Report } from '../entities/report.entity.js';
-import type { FeedQueryParams } from '../interfaces/report.interface.js';
+import type {
+  FeedQueryParams,
+  MapPointsQueryParams,
+} from '../interfaces/report.interface.js';
 import {
   PUBLIC_REPORT_STATES,
   ReportCategory,
@@ -29,7 +32,10 @@ export class ReportsRepository {
     });
   }
 
-  async findForFeed(params: FeedQueryParams): Promise<Report[]> {
+  async findForFeed(
+    params: FeedQueryParams,
+    cursor?: { submittedAt: string; id: string },
+  ): Promise<{ reports: Report[]; hasMore: boolean }> {
     const query = this.reportRepository
       .createQueryBuilder('report')
       .leftJoin('report.reporter', 'reporter')
@@ -65,12 +71,63 @@ export class ReportsRepository {
       });
     }
 
+    if (cursor) {
+      query.andWhere('(report.submitted_at, report.id) < (:cursorAt, :cursorId)', {
+        cursorAt: new Date(cursor.submittedAt),
+        cursorId: cursor.id,
+      });
+    }
+
     query
       .orderBy('report.submittedAt', 'DESC')
-      .take(params.limit || 20)
-      .skip(params.offset || 0);
+      .addOrderBy('report.id', 'DESC')
+      .take((params.limit || 20) + 1);
+    if (!cursor) query.skip(params.offset || 0);
 
-    return query.getMany();
+    const reports = await query.getMany();
+    return {
+      reports: reports.slice(0, params.limit || 20),
+      hasMore: reports.length > (params.limit || 20),
+    };
+  }
+
+  async findMapPoints(
+    params: MapPointsQueryParams,
+  ): Promise<Array<{ id: string; category: string; state: string; lat: number; lng: number }>> {
+    const query = this.reportRepository
+      .createQueryBuilder('report')
+      .select('report.id', 'id')
+      .addSelect('report.category', 'category')
+      .addSelect('report.state', 'state')
+      .addSelect('ST_X(report.coordinates_or_area)', 'lng')
+      .addSelect('ST_Y(report.coordinates_or_area)', 'lat')
+      .where('report.state IN (:...states)', {
+        states: PUBLIC_REPORT_STATES,
+      });
+
+    if (
+      params.latitude !== undefined &&
+      params.longitude !== undefined &&
+      params.radius !== undefined
+    ) {
+      query.andWhere(
+        `ST_DWithin(report.coordinates_or_area::geography, ST_SetSRID(ST_MakePoint(:lon, :lat), 4326)::geography, :radius)`,
+        { lat: params.latitude, lon: params.longitude, radius: params.radius },
+      );
+    }
+
+    if (params.category) {
+      query.andWhere('report.category = :category', {
+        category: params.category,
+      });
+    }
+
+    if (params.state) {
+      query.andWhere('report.state = :state', { state: params.state });
+    }
+
+    query.orderBy('report.submittedAt', 'DESC').take(params.limit || 1000);
+    return query.getRawMany();
   }
 
   async countVerifiedByReporterIds(

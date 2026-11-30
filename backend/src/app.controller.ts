@@ -7,6 +7,7 @@ import {
 import { DataSource } from 'typeorm';
 import type { Redis } from 'ioredis';
 import { AppService } from './app.service.js';
+import { getMetricsSnapshot } from './common/request-metrics.middleware.js';
 import { REDIS_CLIENT } from './redis/redis.module.js';
 
 @Controller()
@@ -39,6 +40,11 @@ export class AppController {
       uptimeSeconds: Math.round(process.uptime()),
       timestamp: new Date().toISOString(),
     };
+  }
+
+  @Get('metrics')
+  metrics() {
+    return getMetricsSnapshot();
   }
 
   @Get('ready')

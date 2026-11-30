@@ -17,7 +17,10 @@ import {
   DeliveryState,
   NotificationDeliveryFilterDto,
 } from './dto/notification-delivery.dto.js';
-import { NotificationSubscriptionResponseDto } from './dto/notification-subscription-response.dto.js';
+import {
+  NotificationSubscriptionResponseDto,
+  SubscriptionAreaResponse,
+} from './dto/notification-subscription-response.dto.js';
 
 export interface EnqueueNotificationParams {
   incidentIdOrSosId: string;
@@ -87,20 +90,24 @@ export class NotificationsService {
     dto: CreateNotificationSubscriptionDto,
   ): Promise<NotificationSubscriptionResponseDto> {
     this.assertQuietHours(dto.quietHours);
+    const areas = dto.areas?.length ? dto.areas : undefined;
+    const primary = areas?.[0];
     const { latitude, longitude } = this.resolveCoordinates(
-      dto.latitude,
-      dto.longitude,
+      primary?.latitude ?? dto.latitude,
+      primary?.longitude ?? dto.longitude,
     );
     const subscription = await this.notificationsRepository.upsertSubscription({
       userId,
       category: dto.category,
-      areaOrRadius: dto.areaOrRadius,
+      areaOrRadius: primary?.areaOrRadius ?? dto.areaOrRadius,
       latitude,
       longitude,
       priorityThreshold: dto.priorityThreshold ?? 'normal',
       quietHours: dto.quietHours,
     });
-    return new NotificationSubscriptionResponseDto(subscription);
+    if (areas)
+      await this.notificationsRepository.replaceAreas(userId, dto.category, areas);
+    return new NotificationSubscriptionResponseDto(subscription, areas);
   }
 
   async getSubscriptions(
@@ -108,7 +115,18 @@ export class NotificationsService {
   ): Promise<NotificationSubscriptionResponseDto[]> {
     const subscriptions =
       await this.notificationsRepository.findSubscriptionsByUser(userId);
-    return subscriptions.map((s) => new NotificationSubscriptionResponseDto(s));
+    return Promise.all(
+      subscriptions.map(async (subscription) => {
+        const areas = await this.notificationsRepository.findAreas(
+          userId,
+          subscription.category,
+        );
+        return new NotificationSubscriptionResponseDto(
+          subscription,
+          this.presentAreas(areas),
+        );
+      }),
+    );
   }
 
   async getSubscription(
@@ -119,9 +137,12 @@ export class NotificationsService {
       userId,
       category,
     );
-    return subscription
-      ? new NotificationSubscriptionResponseDto(subscription)
-      : null;
+    if (!subscription) return null;
+    const areas = await this.notificationsRepository.findAreas(userId, category);
+    return new NotificationSubscriptionResponseDto(
+      subscription,
+      this.presentAreas(areas),
+    );
   }
 
   async updateSubscription(
@@ -136,20 +157,25 @@ export class NotificationsService {
     if (!existing) return null;
 
     this.assertQuietHours(dto.quietHours);
+    const { areas, ...updates } = dto;
+    const primary = areas?.[0];
     const { latitude, longitude } = this.resolveCoordinates(
-      dto.latitude ?? existing.latitude,
-      dto.longitude ?? existing.longitude,
+      primary?.latitude ?? dto.latitude ?? existing.latitude,
+      primary?.longitude ?? dto.longitude ?? existing.longitude,
     );
 
     const updated = await this.notificationsRepository.upsertSubscription({
       ...existing,
-      ...dto,
+      ...updates,
+      ...(primary ? { areaOrRadius: primary.areaOrRadius } : {}),
       userId,
       category,
       latitude,
       longitude,
     });
-    return new NotificationSubscriptionResponseDto(updated);
+    if (areas)
+      await this.notificationsRepository.replaceAreas(userId, category, areas);
+    return new NotificationSubscriptionResponseDto(updated, areas);
   }
 
   async deleteSubscription(userId: string, category: string): Promise<void> {
@@ -359,6 +385,17 @@ export class NotificationsService {
       [DeliveryChannel.USSD]: 'africas_talking',
     };
     return providers[channel] ?? 'unknown';
+  }
+
+  private presentAreas(areas: any[]): SubscriptionAreaResponse[] {
+    return areas.map((area) => ({
+      name: area.name ?? undefined,
+      latitude: Number(area.latitude),
+      longitude: Number(area.longitude),
+      areaOrRadius: Number(
+        area.areaOrRadius ?? area.radiusKm ?? area.area_or_radius,
+      ),
+    }));
   }
 
   private resolveCoordinates(latitude?: number, longitude?: number) {

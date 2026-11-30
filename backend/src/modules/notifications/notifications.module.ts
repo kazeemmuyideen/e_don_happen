@@ -8,6 +8,7 @@ import { NotificationsController } from './notifications.controller.js';
 import { NotificationsService } from './notifications.service.js';
 import { NotificationsRepository } from './repositories/notifications.repository.js';
 import { NotificationSubscription } from './entities/notification-subscription.entity.js';
+import { NotificationSubscriptionArea } from './entities/notification-subscription-area.entity.js';
 import { NotificationDelivery } from './entities/notification-delivery.entity.js';
 
 @Module({
@@ -15,6 +16,7 @@ import { NotificationDelivery } from './entities/notification-delivery.entity.js
     IdentityModule,
     TypeOrmModule.forFeature([
       NotificationSubscription,
+      NotificationSubscriptionArea,
       NotificationDelivery,
       WebPushDevice,
     ]),

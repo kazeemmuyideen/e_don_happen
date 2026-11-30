@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { api, saveSession } from '../lib/api.js';
 import { restorePushForCurrentUser } from '../lib/push.js';
+import AreaMultiSelect from '../components/AreaMultiSelect.jsx';
 import { AREAS, CATEGORIES } from '../data/areas.js';
 
 const OTP_WINDOW_MS = 15 * 60 * 1000;
@@ -41,7 +42,7 @@ export default function Auth({ register = false }) {
   const [targetPhone, setTargetPhone] = useState('');
   const [name, setName] = useState('');
   const [consent, setConsent] = useState(false);
-  const [area, setArea] = useState('Yaba');
+  const [areas, setAreas] = useState(['Yaba']);
   const [otp, setOtp] = useState('');
   const [sent, setSent] = useState(false);
   const [sending, setSending] = useState(false);
@@ -87,6 +88,7 @@ export default function Auth({ register = false }) {
     setTargetPhone('');
     setName('');
     setConsent(false);
+    setAreas(['Yaba']);
     setOtp('');
     setSent(false);
     setError('');
@@ -193,7 +195,7 @@ export default function Auth({ register = false }) {
           '/auth/profile',
           {
             method: 'PUT',
-            body: { displayName: name.trim(), lgas: [area] },
+            body: { displayName: name.trim(), lgas: areas },
             ...auth,
           },
           false,
@@ -207,7 +209,12 @@ export default function Auth({ register = false }) {
                 body: {
                   category,
                   areaOrRadius: 5,
-                  ...AREAS[area],
+                  ...AREAS[areas[0] || 'Yaba'],
+                  areas: (areas.length ? areas : ['Yaba']).map((name) => ({
+                    ...AREAS[name],
+                    name,
+                    areaOrRadius: 5,
+                  })),
                   priorityThreshold: 'normal',
                 },
                 ...auth,
@@ -310,18 +317,11 @@ export default function Auth({ register = false }) {
                       </p>
                     )}
                   </label>
-                  <label className="block text-sm font-semibold">
-                    Your area
-                    <select
-                      className={field}
-                      value={area}
-                      onChange={(e) => setArea(e.target.value)}
-                    >
-                      {Object.keys(AREAS).map((a) => (
-                        <option key={a}>{a}</option>
-                      ))}
-                    </select>
-                  </label>
+                  <AreaMultiSelect
+                    value={areas}
+                    onChange={setAreas}
+                    label="Your areas"
+                  />
                 </>
               )}
               <label className="block text-sm font-semibold">

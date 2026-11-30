@@ -6,6 +6,7 @@ import { json, urlencoded } from 'express';
 import { AppModule } from './app.module.js';
 import { requestContext } from './common/request-context.middleware.js';
 import { securityHeaders } from './common/security-headers.middleware.js';
+import { requestMetrics } from './common/request-metrics.middleware.js';
 import {
   parseProxyTrust,
   validateProductionEnvironment,
@@ -19,6 +20,7 @@ async function bootstrap() {
   app.disable('x-powered-by');
   app.set('trust proxy', parseProxyTrust(process.env.TRUST_PROXY));
   app.use(requestContext);
+  app.use(requestMetrics);
   app.use(securityHeaders);
   const bodyLimit = process.env.JSON_BODY_LIMIT || '8mb';
   app.use(

@@ -113,7 +113,7 @@ const FAQS = [
   },
   {
     q: 'How do local governments work?',
-    a: 'The current pilot supports one selected area at a time, with a radius and category filters. You can change them in Preferences; multi-area support is not implemented.',
+    a: 'The pilot supports up to three selected areas, with radius and category filters. You can change them in Preferences, and reports saved offline are queued until you reconnect.',
   },
   {
     q: 'Is it free to use?',

@@ -13,6 +13,7 @@ import {
 } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import { FeedQueryDto } from '../dto/feed-query.dto.js';
+import { MapPointsQueryDto } from '../dto/map-points-query.dto.js';
 import { ReportsService } from '../services/reports.service.js';
 import {
   CreateReportDto,
@@ -36,6 +37,11 @@ export class ReportsController {
   @Get()
   async getFeed(@Query() query: FeedQueryDto) {
     return this.reportsService.getFeed(query);
+  }
+
+  @Get('map-points')
+  async getMapPoints(@Query() query: MapPointsQueryDto) {
+    return this.reportsService.getMapPoints(query);
   }
 
   @Get(':id')

@@ -2,7 +2,9 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, MoreThanOrEqual } from 'typeorm';
 import { NotificationSubscription } from '../entities/notification-subscription.entity.js';
+import { NotificationSubscriptionArea } from '../entities/notification-subscription-area.entity.js';
 import { NotificationDelivery } from '../entities/notification-delivery.entity.js';
+import type { SubscriptionAreaDto } from '../dto/create-notification-subscription.dto.js';
 import {
   DeliveryState,
   DeliveryChannel,
@@ -16,6 +18,8 @@ export class NotificationsRepository {
     private readonly subscriptionRepo: Repository<NotificationSubscription>,
     @InjectRepository(NotificationDelivery)
     private readonly deliveryRepo: Repository<NotificationDelivery>,
+    @InjectRepository(NotificationSubscriptionArea)
+    private readonly areaRepo: Repository<NotificationSubscriptionArea>,
   ) {}
 
   // Subscription methods
@@ -54,6 +58,37 @@ export class NotificationsRepository {
     await this.subscriptionRepo.delete({ userId, category });
   }
 
+  async findAreas(
+    userId: string,
+    category: string,
+  ): Promise<NotificationSubscriptionArea[]> {
+    return this.areaRepo.find({
+      where: { userId, category },
+      order: { isPrimary: 'DESC', createdAt: 'ASC' },
+    });
+  }
+
+  async replaceAreas(
+    userId: string,
+    category: string,
+    areas: SubscriptionAreaDto[],
+  ): Promise<NotificationSubscriptionArea[]> {
+    await this.areaRepo.delete({ userId, category });
+    if (!areas.length) return [];
+    const rows = this.areaRepo.create(
+      areas.map((area, index) => ({
+        userId,
+        category,
+        name: area.name ?? null,
+        latitude: area.latitude,
+        longitude: area.longitude,
+        radiusKm: area.areaOrRadius,
+        isPrimary: index === 0,
+      })),
+    );
+    return this.areaRepo.save(rows);
+  }
+
   async findMatchingSubscriptions(
     category: string,
     latitude: number,
@@ -66,7 +101,7 @@ export class NotificationsRepository {
     const notificationPriority =
       priorityOrder[priority as keyof typeof priorityOrder] ?? 1;
 
-    const subscriptions = await this.subscriptionRepo
+    const primarySubscriptions = await this.subscriptionRepo
       .createQueryBuilder('sub')
       .where('sub.category = :category', { category })
       .andWhere(
@@ -89,8 +124,53 @@ export class NotificationsRepository {
       )
       .getMany();
 
-    // Filter out quiet hours
-    return subscriptions.filter((sub) => !this.isInQuietHours(sub.quietHours));
+    const areaMatches = await this.areaRepo
+      .createQueryBuilder('area')
+      .select('area.userId', 'userId')
+      .addSelect('area.category', 'category')
+      .where('area.category = :category', { category })
+      .andWhere(
+        `ST_DWithin(
+        ST_SetSRID(ST_MakePoint(:longitude, :latitude), 4326)::geography,
+        ST_SetSRID(ST_MakePoint(area.longitude, area.latitude), 4326)::geography,
+        area.radius_km * 1000
+      )`,
+        { latitude, longitude },
+      )
+      .getRawMany<{ userId: string; category: string }>();
+
+    const seen = new Set<string>();
+    const pairs: Array<{ userId: string; category: string }> = [];
+    for (const pair of [
+      ...primarySubscriptions.map((sub) => ({
+        userId: sub.userId,
+        category: sub.category,
+      })),
+      ...areaMatches,
+    ]) {
+      const key = `${pair.userId}:${pair.category}`;
+      if (!pair.userId || seen.has(key)) continue;
+      seen.add(key);
+      pairs.push({ userId: pair.userId, category: pair.category });
+    }
+    if (!pairs.length) return [];
+
+    const subscriptions = await this.subscriptionRepo.find({ where: pairs });
+    return subscriptions.filter(
+      (sub) =>
+        this.priorityRank(sub.priorityThreshold) <= notificationPriority &&
+        !this.isInQuietHours(sub.quietHours),
+    );
+  }
+
+  private priorityRank(value: string): number {
+    const order: Record<string, number> = {
+      low: 0,
+      normal: 1,
+      high: 2,
+      critical: 3,
+    };
+    return order[value] ?? 1;
   }
 
   private isInQuietHours(quietHours: any): boolean {

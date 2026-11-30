@@ -19,7 +19,13 @@ import {
   ReportState,
   VOTABLE_REPORT_STATES,
 } from '../interfaces/report.interface.js';
-import type { FeedQueryParams } from '../interfaces/report.interface.js';
+import type {
+  FeedPage,
+  FeedQueryParams,
+  MapPoint,
+  MapPointsQueryParams,
+} from '../interfaces/report.interface.js';
+import { decodeCursor, encodeCursor } from '../utils/report-cursor.js';
 import { NotificationsService } from '../../notifications/notifications.service.js';
 import {
   PostcodeAreaDetails,
@@ -83,20 +89,52 @@ export class ReportsService {
     return this.present(report);
   }
 
-  async getFeed(params: FeedQueryParams) {
+  async getFeed(params: FeedQueryParams): Promise<any[] | FeedPage<any>> {
     if ((params.latitude === undefined) !== (params.longitude === undefined))
       throw new BadRequestException(
         'Latitude and longitude must be supplied together.',
       );
-    const reports = await this.repository.findForFeed(params);
+    if (params.cursor && params.offset !== undefined)
+      throw new BadRequestException('Cursor and offset cannot be combined.');
+
+    const cursor = params.cursor ? decodeCursor(params.cursor) : undefined;
+    const page = await this.repository.findForFeed(params, cursor);
     const counts = await this.repository.countVerifiedByReporterIds([
-      ...new Set(reports.map((report) => report.reporterId)),
+      ...new Set(page.reports.map((report) => report.reporterId)),
     ]);
-    return Promise.all(
-      reports.map((report) =>
+    const items = await Promise.all(
+      page.reports.map((report) =>
         this.present(report, counts.get(report.reporterId) ?? 0),
       ),
     );
+
+    if (!cursor) return items;
+    const last = items[items.length - 1];
+    return {
+      items,
+      nextCursor:
+        page.hasMore && last
+          ? encodeCursor({
+              submittedAt: new Date(last.submittedAt).toISOString(),
+              id: last.id,
+            })
+          : null,
+    };
+  }
+
+  async getMapPoints(params: MapPointsQueryParams): Promise<MapPoint[]> {
+    if ((params.latitude === undefined) !== (params.longitude === undefined))
+      throw new BadRequestException(
+        'Latitude and longitude must be supplied together.',
+      );
+    const rows = await this.repository.findMapPoints(params);
+    return rows.map((row) => ({
+      id: row.id,
+      latitude: Math.round(Number(row.lat) * 100) / 100,
+      longitude: Math.round(Number(row.lng) * 100) / 100,
+      category: row.category as MapPoint['category'],
+      state: row.state as MapPoint['state'],
+    }));
   }
 
   private async present(report: Report, verifiedReportCount?: number) {

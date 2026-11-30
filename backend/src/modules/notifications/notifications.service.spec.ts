@@ -26,6 +26,8 @@ describe('NotificationsService', () => {
     repository = {
       findSubscriptionsByUser: vi.fn(),
       findSubscription: vi.fn(),
+      findAreas: vi.fn().mockResolvedValue([]),
+      replaceAreas: vi.fn(),
       upsertSubscription: vi.fn(),
       deleteSubscription: vi.fn(),
       findMatchingSubscriptions: vi.fn(),
@@ -106,6 +108,33 @@ describe('NotificationsService', () => {
       const result = await service.createSubscription(mockUserId, dto);
 
       expect(result.quietHours).toEqual(dto.quietHours);
+    });
+
+    it('should persist multiple areas with the first as primary', async () => {
+      const dto: CreateNotificationSubscriptionDto = {
+        category: 'traffic',
+        areaOrRadius: 5,
+        areas: [
+          { name: 'Yaba', latitude: 6.5158, longitude: 3.3711, areaOrRadius: 3 },
+          { name: 'Ikeja', latitude: 6.6018, longitude: 3.3515, areaOrRadius: 4 },
+        ],
+      };
+      repository.upsertSubscription.mockResolvedValue({
+        userId: mockUserId,
+        category: dto.category,
+        areaOrRadius: 3,
+        latitude: 6.5158,
+        longitude: 3.3711,
+        priorityThreshold: 'normal',
+      } as any);
+
+      const result = await service.createSubscription(mockUserId, dto);
+
+      expect(repository.upsertSubscription).toHaveBeenCalledWith(
+        expect.objectContaining({ latitude: 6.5158, longitude: 3.3711, areaOrRadius: 3 }),
+      );
+      expect(repository.replaceAreas).toHaveBeenCalledWith(mockUserId, 'traffic', dto.areas);
+      expect(result.areas).toHaveLength(2);
     });
   });
 

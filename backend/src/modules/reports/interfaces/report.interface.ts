@@ -72,4 +72,27 @@ export interface FeedQueryParams {
   limit?: number;
   offset?: number;
   since?: string;
+  cursor?: string;
+}
+
+export interface FeedPage<T> {
+  items: T[];
+  nextCursor: string | null;
+}
+
+export interface MapPoint {
+  id: string;
+  latitude: number;
+  longitude: number;
+  category: ReportCategory;
+  state: ReportState;
+}
+
+export interface MapPointsQueryParams {
+  latitude?: number;
+  longitude?: number;
+  radius?: number;
+  category?: ReportCategory;
+  state?: ReportState;
+  limit?: number;
 }

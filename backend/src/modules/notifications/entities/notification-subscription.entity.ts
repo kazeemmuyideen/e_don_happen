@@ -1,4 +1,11 @@
-import { Entity, PrimaryColumn, Column, ManyToOne, JoinColumn } from 'typeorm';
+import {
+  Entity,
+  PrimaryColumn,
+  Column,
+  ManyToOne,
+  OneToMany,
+  JoinColumn,
+} from 'typeorm';
 
 @Entity('notification_subscriptions')
 export class NotificationSubscription {
@@ -31,4 +38,7 @@ export class NotificationSubscription {
   @ManyToOne('User', 'notificationSubscriptions')
   @JoinColumn({ name: 'user_id' })
   user: any;
+
+  @OneToMany('NotificationSubscriptionArea', 'subscription')
+  areas: any[];
 }

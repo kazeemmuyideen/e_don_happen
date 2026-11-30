@@ -6,6 +6,8 @@ import {
   Min,
   Max,
   IsISO8601,
+  IsString,
+  MaxLength,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { ReportCategory, ReportState } from '../interfaces/report.interface.js';
@@ -49,4 +51,8 @@ export class FeedQueryDto {
   @IsOptional()
   @IsISO8601()
   since?: string;
+  @IsOptional()
+  @IsString()
+  @MaxLength(512)
+  cursor?: string;
 }

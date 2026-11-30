@@ -3,10 +3,19 @@ import SosPanel from '../components/SosPanel.jsx';
 import CommunityPanel from '../components/CommunityPanel.jsx';
 import OpsPanel from '../components/OpsPanel.jsx';
 import EvidencePanel from '../components/EvidencePanel.jsx';
+import AreaMultiSelect from '../components/AreaMultiSelect.jsx';
+import LiveMapPanel from '../components/LiveMapPanel.jsx';
+import DraftQueuePanel from '../components/DraftQueuePanel.jsx';
 import { disablePush } from '../lib/push.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { api, isOfflineError, logout, session } from '../lib/api.js';
+import {
+  enqueueDraft,
+  flushDrafts,
+  listDrafts,
+  removeDraft,
+} from '../lib/drafts.js';
 import { AREAS, CATEGORIES, STATUS_HELP } from '../data/areas.js';
 
 const field =
@@ -92,9 +101,10 @@ export default function Dashboard() {
   const tabParam = params.get('tab');
   const reportParam = params.get('report');
   const focusSosId = params.get('sos');
+  const area = areas[0] || 'Yaba';
 
   const [profile, setProfile] = useState(null);
-  const [area, setArea] = useState('Yaba');
+  const [areas, setAreas] = useState(['Yaba']);
   const [radius, setRadius] = useState(5);
   const [category, setCategory] = useState('');
   const [tab, setTab] = useState('Nearby');
@@ -102,6 +112,8 @@ export default function Dashboard() {
   const [inbox, setInbox] = useState([]);
   const [subscriptions, setSubscriptions] = useState([]);
   const [queue, setQueue] = useState([]);
+  const [drafts, setDrafts] = useState([]);
+  const [flushing, setFlushing] = useState(false);
   const [selected, setSelected] = useState(null);
   const [errors, setErrors] = useState({});
   const [actionError, setActionError] = useState(null);
@@ -203,9 +215,9 @@ export default function Dashboard() {
     [navigate],
   );
 
-  const changeArea = useCallback((value) => {
+  const changeAreas = useCallback((value) => {
     initialized.current = true;
-    setArea(value);
+    setAreas(value);
   }, []);
 
   const fetchProfile = useCallback(async () => {
@@ -217,9 +229,12 @@ export default function Dashboard() {
       setProfile(data);
       setPanelError('profile', null);
       markLoaded('profile');
-      if (!initialized.current && AREAS[data?.lgas?.[0]]) {
-        initialized.current = true;
-        setArea(data.lgas[0]);
+      if (!initialized.current && Array.isArray(data?.lgas)) {
+        const saved = data.lgas.filter((name) => AREAS[name]).slice(0, 3);
+        if (saved.length) {
+          initialized.current = true;
+          setAreas(saved);
+        }
       }
       return data;
     } catch (err) {
@@ -233,16 +248,28 @@ export default function Dashboard() {
   const fetchFeed = useCallback(async () => {
     const id = begin('feed');
     setPanelLoading('feed', true);
-    const query = new URLSearchParams({
-      ...AREAS[area],
-      radius: radius * 1000,
-      limit: 100,
-    });
-    if (category) query.set('category', category);
+    const selectedAreas = areas.length ? areas : ['Yaba'];
     try {
-      const data = await api(`/reports?${query}`);
+      const batches = await Promise.all(
+        selectedAreas.map(async (name) => {
+          const query = new URLSearchParams({
+            ...AREAS[name],
+            radius: String(radius * 1000),
+            limit: '100',
+          });
+          if (category) query.set('category', category);
+          const data = await api(`/reports?${query}`);
+          return Array.isArray(data) ? data : [];
+        }),
+      );
       if (!isCurrent('feed', id)) return;
-      setReports(Array.isArray(data) ? data : []);
+      const merged = new Map();
+      for (const batch of batches) {
+        for (const report of batch) {
+          if (!merged.has(report.id)) merged.set(report.id, report);
+        }
+      }
+      setReports([...merged.values()]);
       setPanelError('feed', null);
       markLoaded('feed');
     } catch (err) {
@@ -250,7 +277,7 @@ export default function Dashboard() {
     } finally {
       if (isCurrent('feed', id)) setPanelLoading('feed', false);
     }
-  }, [area, begin, category, isCurrent, markLoaded, radius, setPanelError, setPanelLoading]);
+  }, [areas, begin, category, isCurrent, markLoaded, radius, setPanelError, setPanelLoading]);
 
   const fetchInbox = useCallback(async () => {
     const id = begin('inbox');
@@ -319,14 +346,62 @@ export default function Dashboard() {
     [begin, isCurrent, markLoaded, setPanelError, setPanelLoading],
   );
 
+  const loadDrafts = useCallback(async () => {
+    try {
+      setDrafts(await listDrafts());
+    } catch (err) {
+      setPanelError('drafts', err);
+    }
+  }, [setPanelError]);
+
+  const syncDraftQueue = useCallback(async () => {
+    if (!session()) return;
+    setFlushing(true);
+    try {
+      const result = await flushDrafts();
+      await loadDrafts();
+      if (result.sent) showNotice(`${result.sent} queued report(s) sent.`);
+    } catch (err) {
+      setPanelError('drafts', err);
+    } finally {
+      setFlushing(false);
+    }
+  }, [loadDrafts, setPanelError, showNotice]);
+
+  const discardDraft = useCallback(
+    async (id) => {
+      setFlushing(true);
+      try {
+        await removeDraft(id);
+        await loadDrafts();
+        showNotice('Draft discarded.');
+      } catch (err) {
+        setPanelError('drafts', err);
+      } finally {
+        setFlushing(false);
+      }
+    },
+    [loadDrafts, setPanelError, showNotice],
+  );
+
   const reload = useCallback(async () => {
     if (!session()) return;
     const profileData = await fetchProfile();
-    const tasks = [fetchFeed(), fetchInbox(), fetchSubscriptions()];
+    const tasks = [fetchFeed(), fetchInbox(), fetchSubscriptions(), loadDrafts()];
     if (['moderator', 'super_admin'].includes(profileData?.role))
       tasks.push(fetchQueue());
     await Promise.all(tasks);
-  }, [fetchFeed, fetchInbox, fetchProfile, fetchQueue, fetchSubscriptions]);
+    if (typeof navigator === 'undefined' || navigator.onLine !== false)
+      await syncDraftQueue();
+  }, [
+    fetchFeed,
+    fetchInbox,
+    fetchProfile,
+    fetchQueue,
+    fetchSubscriptions,
+    loadDrafts,
+    syncDraftQueue,
+  ]);
 
   useEffect(() => {
     mounted.current = true;
@@ -348,9 +423,26 @@ export default function Dashboard() {
   }, [reload]);
 
   useEffect(() => {
+    const onOnline = () => void syncDraftQueue();
+    window.addEventListener('online', onOnline);
+    return () => window.removeEventListener('online', onOnline);
+  }, [syncDraftQueue]);
+
+  useEffect(() => {
+    const worker = typeof navigator === 'undefined' ? null : navigator.serviceWorker;
+    if (!worker) return undefined;
+    const onMessage = (event) => {
+      if (event.data?.type === 'FLUSH_DRAFTS') void syncDraftQueue();
+    };
+    worker.addEventListener('message', onMessage);
+    return () => worker.removeEventListener('message', onMessage);
+  }, [syncDraftQueue]);
+
+  useEffect(() => {
     if (!profile?.id) return;
     const allowed = [
       'Nearby',
+      'Map',
       'Report',
       'My reports',
       'SOS',
@@ -444,31 +536,39 @@ export default function Dashboard() {
   async function publish(event) {
     event.preventDefault();
     await act(async () => {
-      const report = await api('/reports', {
-        method: 'POST',
-        body: {
-          category: form.category,
-          description: form.description,
-          location: {
-            ...AREAS[area],
-            areaName: area,
-            radius: 1000,
-            ...(form.postcode.trim() ? { postcode: form.postcode.trim() } : {}),
-          },
-          ...(form.observedAt
-            ? { observedAt: new Date(form.observedAt).toISOString() }
-            : {}),
+      const body = {
+        category: form.category,
+        description: form.description,
+        location: {
+          ...AREAS[area],
+          areaName: area,
+          radius: 1000,
+          ...(form.postcode.trim() ? { postcode: form.postcode.trim() } : {}),
         },
-      });
-      setForm({
+        ...(form.observedAt
+          ? { observedAt: new Date(form.observedAt).toISOString() }
+          : {}),
+      };
+      const reset = {
         category: 'traffic',
         description: '',
         observedAt: '',
         postcode: '',
-      });
-      setSelected(report);
-      changeTab('Nearby', { report: report.id });
-    }, 'Report saved. It starts as unverified until independent review.');
+      };
+      try {
+        const report = await api('/reports', { method: 'POST', body });
+        setForm(reset);
+        setSelected(report);
+        changeTab('Nearby', { report: report.id });
+        showNotice('Report saved. It starts as unverified until review.');
+      } catch (err) {
+        if (!isOfflineError(err)) throw err;
+        await enqueueDraft({ path: '/reports', method: 'POST', body });
+        setForm(reset);
+        await loadDrafts();
+        showNotice('You are offline. Your report is saved on this device and will send automatically.');
+      }
+    });
   }
 
   async function vote(report, action) {
@@ -522,6 +622,11 @@ export default function Dashboard() {
                   category: cat,
                   areaOrRadius: radius,
                   ...AREAS[area],
+                  areas: areas.map((name) => ({
+                    ...AREAS[name],
+                    name,
+                    areaOrRadius: radius,
+                  })),
                   priorityThreshold: 'normal',
                 },
               }
@@ -534,6 +639,7 @@ export default function Dashboard() {
   const unread = inbox.filter((n) => n.deliveryState !== 'acknowledged').length;
   const tabs = [
     'Nearby',
+    'Map',
     'Report',
     'My reports',
     'SOS',
@@ -746,21 +852,20 @@ export default function Dashboard() {
         )}
         <div className="grid gap-6 lg:grid-cols-[1fr_290px]">
           <div className="min-w-0 space-y-5">
-            {['Nearby', 'My reports', 'Moderation'].includes(tab) && (
+            <PanelError error={errors.drafts} />
+            <DraftQueuePanel
+              drafts={drafts}
+              busy={flushing}
+              onRetry={() => void syncDraftQueue()}
+              onDiscard={(id) => void discardDraft(id)}
+            />
+            {['Nearby', 'Map', 'My reports', 'Moderation'].includes(tab) && (
               <div className={`${panel} grid gap-3 sm:grid-cols-3`}>
-                <label className="text-xs font-bold">
-                  Area
-                  <select
-                    aria-label="Feed area"
-                    className={`${field} mt-2`}
-                    value={area}
-                    onChange={(e) => changeArea(e.target.value)}
-                  >
-                    {Object.keys(AREAS).map((a) => (
-                      <option key={a}>{a}</option>
-                    ))}
-                  </select>
-                </label>
+                <AreaMultiSelect
+                  value={areas}
+                  onChange={changeAreas}
+                  label="Feed areas"
+                />
                 <label className="text-xs font-bold">
                   Radius
                   <select
@@ -789,6 +894,14 @@ export default function Dashboard() {
                   </select>
                 </label>
               </div>
+            )}
+            {tab === 'Map' && (
+              <LiveMapPanel
+                areas={areas}
+                radius={radius}
+                category={category}
+                onOpenReport={openReport}
+              />
             )}
             {selected && (
               <div className="space-y-3 rounded-3xl border-2 border-primary p-3">
@@ -915,19 +1028,11 @@ export default function Dashboard() {
                     unverified. Avoid names, private addresses, or speculation.
                   </p>
                 </div>
-                <label className="block text-sm font-bold">
-                  Area
-                  <select
-                    aria-label="Report area"
-                    className={`${field} mt-2`}
-                    value={area}
-                    onChange={(e) => changeArea(e.target.value)}
-                  >
-                    {Object.keys(AREAS).map((name) => (
-                      <option key={name}>{name}</option>
-                    ))}
-                  </select>
-                </label>
+                <AreaMultiSelect
+                  value={areas}
+                  onChange={changeAreas}
+                  label="Report areas"
+                />
                 <label className="block text-sm font-bold">
                   Incident category
                   <select
@@ -988,7 +1093,7 @@ export default function Dashboard() {
                   />
                 </label>
                 <div className="rounded-xl bg-primary-soft p-4 text-sm">
-                  Public preview: {area} | approximate area centre |{' '}
+                  Public preview: {areas.join(', ')} | approximate area centre |{' '}
                   {form.postcode.trim()
                     ? `postcode ${form.postcode.trim().toUpperCase()} | `
                     : ''}
@@ -1102,19 +1207,11 @@ export default function Dashboard() {
                   Changes apply when you save below.
                 </p>
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <label className="block text-sm font-bold">
-                    Area
-                    <select
-                      aria-label="Preference area"
-                      className={`${field} mt-2`}
-                      value={area}
-                      onChange={(e) => changeArea(e.target.value)}
-                    >
-                      {Object.keys(AREAS).map((name) => (
-                        <option key={name}>{name}</option>
-                      ))}
-                    </select>
-                  </label>
+                  <AreaMultiSelect
+                    value={areas}
+                    onChange={changeAreas}
+                    label="Notification areas"
+                  />
                   <label className="block text-sm font-bold">
                     Radius
                     <select
@@ -1171,17 +1268,25 @@ export default function Dashboard() {
                     act(async () => {
                       await api('/auth/profile', {
                         method: 'PUT',
-                        body: { lgas: [area] },
+                        body: { lgas: areas },
                       });
                       await Promise.all(
                         subscriptions.map((s) =>
                           api(`/notifications/subscriptions/${s.category}`, {
                             method: 'PUT',
-                            body: { areaOrRadius: radius, ...AREAS[area] },
+                            body: {
+                              areaOrRadius: radius,
+                              ...AREAS[area],
+                              areas: areas.map((name) => ({
+                                ...AREAS[name],
+                                name,
+                                areaOrRadius: radius,
+                              })),
+                            },
                           }),
                         ),
                       );
-                    }, `Saved ${area} within ${radius} km for enabled notifications.`)
+                    }, `Saved ${areas.join(', ')} within ${radius} km for enabled notifications.`)
                   }
                 >
                   Save area and radius
@@ -1190,8 +1295,9 @@ export default function Dashboard() {
                   {subscriptions.map((s) => (
                     <p key={s.category}>
                       {s.category}: {s.areaOrRadius} km around{' '}
-                      {Number(s.latitude || 6.5244).toFixed(2)},{' '}
-                      {Number(s.longitude || 3.3792).toFixed(2)}
+                      {s.areas?.length
+                        ? s.areas.map((a) => a.name || 'Area').join(', ')
+                        : `${Number(s.latitude || 6.5244).toFixed(2)}, ${Number(s.longitude || 3.3792).toFixed(2)}`}
                     </p>
                   ))}
                 </div>
@@ -1250,8 +1356,8 @@ export default function Dashboard() {
             <div className={panel}>
               <h2 className="font-bold">Pilot scope</h2>
               <p className="mt-3 text-xs leading-relaxed text-ink-soft">
-                Manual area selection keeps the feed useful without location
-                permission. Reports use approximate area centres. SOS alerts
+                Manual multi-area selection keeps the feed useful without
+                location permission. Reports use approximate area centres. SOS alerts
                 are routed to responders whose demo coverage area contains the
                 signal; no external emergency service is contacted.
               </p>

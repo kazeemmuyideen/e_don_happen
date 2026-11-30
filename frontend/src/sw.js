@@ -5,9 +5,26 @@ import {
 } from 'workbox-precaching';
 import { NavigationRoute, registerRoute } from 'workbox-routing';
 
+async function askClientsToFlushDrafts() {
+  const clients = await self.clients.matchAll({
+    type: 'window',
+    includeUncontrolled: true,
+  });
+  for (const client of clients) {
+    client.postMessage({ type: 'FLUSH_DRAFTS' });
+  }
+}
+
 self.addEventListener('message', (event) => {
   if (event.data?.type === 'SKIP_WAITING') self.skipWaiting();
+  if (event.data?.type === 'FLUSH_DRAFTS')
+    event.waitUntil(askClientsToFlushDrafts());
 });
+
+self.addEventListener('sync', (event) => {
+  if (event.tag === 'signal-draft-flush') event.waitUntil(askClientsToFlushDrafts());
+});
+
 cleanupOutdatedCaches();
 precacheAndRoute(self.__WB_MANIFEST);
 // Cache the application shell only. Authenticated API responses stay network-only.
