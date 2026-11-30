@@ -6,6 +6,7 @@ import EvidencePanel from '../components/EvidencePanel.jsx';
 import AreaMultiSelect from '../components/AreaMultiSelect.jsx';
 import LiveMapPanel from '../components/LiveMapPanel.jsx';
 import DraftQueuePanel from '../components/DraftQueuePanel.jsx';
+import PostcodeFinder from '../components/PostcodeFinder.jsx';
 import { disablePush } from '../lib/push.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
@@ -17,6 +18,7 @@ import {
   removeDraft,
 } from '../lib/drafts.js';
 import { AREAS, CATEGORIES, STATUS_HELP } from '../data/areas.js';
+import { formatPostcodeInput } from '../lib/postcode.js';
 
 const field =
   'w-full rounded-xl border border-ink/15 bg-white px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-primary';
@@ -101,10 +103,13 @@ export default function Dashboard() {
   const tabParam = params.get('tab');
   const reportParam = params.get('report');
   const focusSosId = params.get('sos');
-  const area = areas[0] || 'Yaba';
 
   const [profile, setProfile] = useState(null);
   const [areas, setAreas] = useState(['Yaba']);
+  const area = areas[0] || 'Yaba';
+  const [feedPostcode, setFeedPostcode] = useState(null);
+  const [reportPostcode, setReportPostcode] = useState(null);
+  const [preferencesPostcode, setPreferencesPostcode] = useState(null);
   const [radius, setRadius] = useState(5);
   const [category, setCategory] = useState('');
   const [tab, setTab] = useState('Nearby');
@@ -141,7 +146,6 @@ export default function Dashboard() {
     category: 'traffic',
     description: '',
     observedAt: '',
-    postcode: '',
   });
   const [reason, setReason] = useState('');
 
@@ -159,6 +163,33 @@ export default function Dashboard() {
 
   const current = session();
   const moderator = ['moderator', 'super_admin'].includes(profile?.role);
+
+  function hasResolvedPoint(location) {
+    return (
+      location &&
+      Number.isFinite(Number(location.latitude)) &&
+      Number.isFinite(Number(location.longitude))
+    );
+  }
+
+  function subscriptionAreasFor(location) {
+    const fallback = areas.map((name) => ({
+      ...AREAS[name],
+      name,
+      areaOrRadius: radius,
+    }));
+    if (!hasResolvedPoint(location)) return fallback;
+    return [
+      {
+        name: location.area || location.display,
+        latitude: Number(location.latitude),
+        longitude: Number(location.longitude),
+        areaOrRadius: radius,
+        postcode: location.postcode,
+      },
+      ...fallback,
+    ];
+  }
 
   const begin = useCallback((key) => {
     generations.current[key] += 1;
@@ -249,15 +280,31 @@ export default function Dashboard() {
     const id = begin('feed');
     setPanelLoading('feed', true);
     const selectedAreas = areas.length ? areas : ['Yaba'];
+    const postcode = feedPostcode?.postcode || '';
     try {
-      const batches = await Promise.all(
-        selectedAreas.map(async (name) => {
-          const query = new URLSearchParams({
-            ...AREAS[name],
-            radius: String(radius * 1000),
-            limit: '100',
+      const requests = hasResolvedPoint(feedPostcode)
+        ? [
+            new URLSearchParams({
+              latitude: String(Number(feedPostcode.latitude)),
+              longitude: String(Number(feedPostcode.longitude)),
+              radius: String(radius * 1000),
+              limit: '100',
+              ...(postcode ? { postcode } : {}),
+            }),
+          ]
+        : selectedAreas.map((name) => {
+            const query = new URLSearchParams({
+              ...AREAS[name],
+              radius: String(radius * 1000),
+              limit: '100',
+              ...(postcode ? { postcode } : {}),
+            });
+            if (category) query.set('category', category);
+            return query;
           });
-          if (category) query.set('category', category);
+      const batches = await Promise.all(
+        requests.map(async (query) => {
+          if (category && !query.has('category')) query.set('category', category);
           const data = await api(`/reports?${query}`);
           return Array.isArray(data) ? data : [];
         }),
@@ -277,7 +324,7 @@ export default function Dashboard() {
     } finally {
       if (isCurrent('feed', id)) setPanelLoading('feed', false);
     }
-  }, [areas, begin, category, isCurrent, markLoaded, radius, setPanelError, setPanelLoading]);
+  }, [areas, begin, category, feedPostcode, isCurrent, markLoaded, radius, setPanelError, setPanelLoading]);
 
   const fetchInbox = useCallback(async () => {
     const id = begin('inbox');
@@ -536,14 +583,22 @@ export default function Dashboard() {
   async function publish(event) {
     event.preventDefault();
     await act(async () => {
+      const fallbackCoordinates = hasResolvedPoint(reportPostcode)
+        ? {
+            latitude: Number(reportPostcode.latitude),
+            longitude: Number(reportPostcode.longitude),
+          }
+        : AREAS[area];
       const body = {
         category: form.category,
         description: form.description,
         location: {
-          ...AREAS[area],
-          areaName: area,
+          ...fallbackCoordinates,
+          areaName: reportPostcode?.area || area,
           radius: 1000,
-          ...(form.postcode.trim() ? { postcode: form.postcode.trim() } : {}),
+          ...(reportPostcode?.postcode
+            ? { postcode: reportPostcode.postcode }
+            : {}),
         },
         ...(form.observedAt
           ? { observedAt: new Date(form.observedAt).toISOString() }
@@ -553,11 +608,11 @@ export default function Dashboard() {
         category: 'traffic',
         description: '',
         observedAt: '',
-        postcode: '',
       };
       try {
         const report = await api('/reports', { method: 'POST', body });
         setForm(reset);
+        setReportPostcode(null);
         setSelected(report);
         changeTab('Nearby', { report: report.id });
         showNotice('Report saved. It starts as unverified until review.');
@@ -622,11 +677,7 @@ export default function Dashboard() {
                   category: cat,
                   areaOrRadius: radius,
                   ...AREAS[area],
-                  areas: areas.map((name) => ({
-                    ...AREAS[name],
-                    name,
-                    areaOrRadius: radius,
-                  })),
+                  areas: subscriptionAreasFor(preferencesPostcode),
                   priorityThreshold: 'normal',
                 },
               }
@@ -716,10 +767,15 @@ export default function Dashboard() {
           <span className="text-xs font-bold uppercase tracking-wider text-ink-soft">
             {report.category} |{' '}
             {report.areaName || report.metadata?.areaName || 'Lagos'}
-            {report.postcode && (
+            {(report.postcodeArea ||
+              (report.postcode
+                ? formatPostcodeInput(report.postcode)
+                : '')) && (
               <span className="font-mono normal-case">
                 {' '}
-                | postcode {report.postcode}
+                | postcode area{' '}
+                {report.postcodeArea ||
+                  formatPostcodeInput(report.postcode).split(' ').slice(0, 3).join(' ')}
               </span>
             )}
           </span>
@@ -860,13 +916,20 @@ export default function Dashboard() {
               onDiscard={(id) => void discardDraft(id)}
             />
             {['Nearby', 'Map', 'My reports', 'Moderation'].includes(tab) && (
-              <div className={`${panel} grid gap-3 sm:grid-cols-3`}>
-                <AreaMultiSelect
-                  value={areas}
-                  onChange={changeAreas}
-                  label="Feed areas"
+              <div className={`${panel} space-y-4`}>
+                <PostcodeFinder
+                  value={feedPostcode}
+                  onChange={setFeedPostcode}
+                  label="Primary feed location"
+                  compact
                 />
-                <label className="text-xs font-bold">
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <AreaMultiSelect
+                    value={areas}
+                    onChange={changeAreas}
+                    label="Fallback feed areas"
+                  />
+                  <label className="text-xs font-bold">
                   Radius
                   <select
                     className={`${field} mt-2`}
@@ -892,12 +955,14 @@ export default function Dashboard() {
                       <option key={c}>{c}</option>
                     ))}
                   </select>
-                </label>
+                  </label>
+                </div>
               </div>
             )}
             {tab === 'Map' && (
               <LiveMapPanel
                 areas={areas}
+                primary={feedPostcode}
                 radius={radius}
                 category={category}
                 onOpenReport={openReport}
@@ -983,7 +1048,7 @@ export default function Dashboard() {
                       ? 'Review queue'
                       : tab === 'My reports'
                         ? 'Your contributions in this area'
-                        : `Around ${area}`}
+                        : `Around ${feedPostcode?.area || area}`}
                   </h2>
                   <span className="text-sm text-ink-soft">
                     {tab === 'Moderation' ? queue.length : items.length} reports
@@ -1024,14 +1089,20 @@ export default function Dashboard() {
                 <div>
                   <h2 className="text-xl font-bold">What did you observe?</h2>
                   <p className="mt-2 text-sm text-ink-soft">
-                    Share facts about the selected area. Your report starts as
-                    unverified. Avoid names, private addresses, or speculation.
+                    Find the building-level postcode first by entry, current
+                    location, or map link. Your report starts as unverified.
+                    Avoid names, private addresses, or speculation.
                   </p>
                 </div>
+                <PostcodeFinder
+                  value={reportPostcode}
+                  onChange={setReportPostcode}
+                  label="Primary report location"
+                />
                 <AreaMultiSelect
                   value={areas}
                   onChange={changeAreas}
-                  label="Report areas"
+                  label="Fallback report areas"
                 />
                 <label className="block text-sm font-bold">
                   Incident category
@@ -1062,23 +1133,6 @@ export default function Dashboard() {
                   />
                 </label>
                 <label className="block text-sm font-bold">
-                  NIPOST postcode{' '}
-                  <span className="font-normal text-ink-soft">
-                    (optional metadata — the public point stays at the area
-                    centre)
-                  </span>
-                  <input
-                    className={`${field} mt-2 font-mono uppercase`}
-                    value={form.postcode}
-                    onChange={(e) =>
-                      setForm({ ...form, postcode: e.target.value })
-                    }
-                    placeholder="e.g. EK 01 A03 FK 01"
-                    pattern="[A-Za-z]{2}[\s-]?\d{2}[\s-]?[A-Za-z0-9]{3}[\s-]?[A-Za-z]{2}[\s-]?\d{2}"
-                    title="Five-segment NIPOST code, e.g. EK 01 A03 FK 01"
-                  />
-                </label>
-                <label className="block text-sm font-bold">
                   Observed time{' '}
                   <span className="font-normal text-ink-soft">
                     (leave blank for now)
@@ -1093,11 +1147,9 @@ export default function Dashboard() {
                   />
                 </label>
                 <div className="rounded-xl bg-primary-soft p-4 text-sm">
-                  Public preview: {areas.join(', ')} | approximate area centre |{' '}
-                  {form.postcode.trim()
-                    ? `postcode ${form.postcode.trim().toUpperCase()} | `
-                    : ''}
-                  {form.category} | Unverified
+                  Public preview:{' '}
+                  {reportPostcode?.area || areas.join(', ')} | approximate
+                  location | {form.category} | Unverified
                 </div>
                 <button disabled={busy} className="btn-primary">
                   {busy ? 'Saving...' : 'Publish report'}
@@ -1124,7 +1176,7 @@ export default function Dashboard() {
                 <h2 className="text-xl font-bold">Your local inbox</h2>
                 <PhoneNotifications />
                 <p className="mt-2 text-sm text-ink-soft">
-                  New reports matching your saved area, radius and categories.
+                  New reports matching your saved postcode area or fallback areas, radius and categories.
                   Updates appear every 20 seconds or when you refresh.
                 </p>
                 <PanelError error={errors.inbox} onRetry={fetchInbox} />
@@ -1203,14 +1255,21 @@ export default function Dashboard() {
                 <h2 className="text-xl font-bold">Notification preferences</h2>
                 <PhoneNotifications />
                 <p className="text-sm text-ink-soft">
-                  Choose the area, radius and categories used for new alerts.
-                  Changes apply when you save below.
+                  Choose the postcode location, radius and categories used for
+                  new alerts. Selected areas are a fallback when NIPOST cannot
+                  resolve a point.
                 </p>
+                <PostcodeFinder
+                  value={preferencesPostcode}
+                  onChange={setPreferencesPostcode}
+                  label="Primary notification location"
+                  compact
+                />
                 <div className="grid gap-3 sm:grid-cols-2">
                   <AreaMultiSelect
                     value={areas}
                     onChange={changeAreas}
-                    label="Notification areas"
+                    label="Fallback notification areas"
                   />
                   <label className="block text-sm font-bold">
                     Radius
@@ -1268,7 +1327,11 @@ export default function Dashboard() {
                     act(async () => {
                       await api('/auth/profile', {
                         method: 'PUT',
-                        body: { lgas: areas },
+                        body: {
+                          lgas: preferencesPostcode?.lga
+                            ? [preferencesPostcode.lga, ...areas]
+                            : areas,
+                        },
                       });
                       await Promise.all(
                         subscriptions.map((s) =>
@@ -1276,20 +1339,25 @@ export default function Dashboard() {
                             method: 'PUT',
                             body: {
                               areaOrRadius: radius,
-                              ...AREAS[area],
-                              areas: areas.map((name) => ({
-                                ...AREAS[name],
-                                name,
-                                areaOrRadius: radius,
-                              })),
+                              ...(hasResolvedPoint(preferencesPostcode)
+                                ? {
+                                    latitude: Number(
+                                      preferencesPostcode.latitude,
+                                    ),
+                                    longitude: Number(
+                                      preferencesPostcode.longitude,
+                                    ),
+                                  }
+                                : AREAS[area]),
+                              areas: subscriptionAreasFor(preferencesPostcode),
                             },
                           }),
                         ),
                       );
-                    }, `Saved ${areas.join(', ')} within ${radius} km for enabled notifications.`)
+                    }, `Saved ${preferencesPostcode?.area || areas.join(', ')} within ${radius} km for enabled notifications.`)
                   }
                 >
-                  Save area and radius
+                  Save location and radius
                 </button>
                 <div className="text-xs text-ink-soft">
                   {subscriptions.map((s) => (
@@ -1356,10 +1424,11 @@ export default function Dashboard() {
             <div className={panel}>
               <h2 className="font-bold">Pilot scope</h2>
               <p className="mt-3 text-xs leading-relaxed text-ink-soft">
-                Manual multi-area selection keeps the feed useful without
-                location permission. Reports use approximate area centres. SOS alerts
-                are routed to responders whose demo coverage area contains the
-                signal; no external emergency service is contacted.
+                NIPOST postcode finding is the primary way to place reports,
+                feeds, and alerts. Manual multi-area selection remains a fallback
+                without location permission. Public reports show only the
+                area-level postcode. SOS alerts use demo coverage areas; no
+                external emergency service is contacted.
               </p>
             </div>
           </aside>

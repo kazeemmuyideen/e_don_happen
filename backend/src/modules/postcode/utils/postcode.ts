@@ -31,3 +31,50 @@ export function formatPostcodeDisplay(compact: string): string {
     compact.slice(9, 11),
   ].join(' ');
 }
+
+export function formatPostcodeArea(postcode: string): string {
+  const compact = normalizePostcode(postcode);
+  return `${compact.slice(0, 2)} ${compact.slice(2, 4)} ${compact.slice(4, 7)}`;
+}
+
+export function extractNipostCoordinates(
+  result: unknown,
+): { latitude: number; longitude: number } | null {
+  if (!result || typeof result !== 'object') return null;
+  const value = result as Record<string, unknown>;
+  const candidates = [
+    value.coordinate,
+    value.coordinates,
+    value.geo_location,
+    value.location,
+  ];
+
+  for (const candidate of candidates) {
+    if (
+      Array.isArray(candidate) &&
+      candidate.length >= 2 &&
+      candidate.every((item) => Number.isFinite(Number(item)))
+    ) {
+      return {
+        latitude: Number(candidate[0]),
+        longitude: Number(candidate[1]),
+      };
+    }
+    if (candidate && typeof candidate === 'object') {
+      const point = candidate as Record<string, unknown>;
+      const latitude = point.latitude ?? point.lat;
+      const longitude = point.longitude ?? point.lng ?? point.lon;
+      if (Number.isFinite(Number(latitude)) && Number.isFinite(Number(longitude)))
+        return {
+          latitude: Number(latitude),
+          longitude: Number(longitude),
+        };
+    }
+  }
+
+  const latitude = value.latitude ?? value.lat;
+  const longitude = value.longitude ?? value.lng ?? value.lon;
+  if (Number.isFinite(Number(latitude)) && Number.isFinite(Number(longitude)))
+    return { latitude: Number(latitude), longitude: Number(longitude) };
+  return null;
+}

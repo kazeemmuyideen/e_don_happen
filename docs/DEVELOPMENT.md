@@ -63,6 +63,8 @@ The normal request path is page event -> API helper -> controller -> guard/DTO v
 
 The root application loads configuration, TypeORM, Redis, audit, rate limiting, and domain modules. Identity, reports, notifications, moderation, incidents, community, SOS, billing/payments, analytics, postcodes, and evidence have working HTTP workflows; the React client exercises identity, reports, postcodes, community billing, SOS, evidence, and the report feed. A schema declaration does not imply a UI. Redis holds OTP records, per-phone OTP request counters, and global/auth rate-limit buckets; Web Push queue execution still uses database rows and timers.
 
+Location selection is postcode-first. The React client uses `/postcode/autocomplete`, `/postcode/lookup`, and `/postcode/reverse` to mirror the NIPOST finder: enter a postcode, use the browser location, or paste a Google Maps link. The resolved point drives reports, feed/map queries, and notification subscriptions. Manual multi-area selection is retained only as a fallback when no resolved point is available. Reports store the full code for audit and display only the first three segments publicly.
+
 PostGIS stores longitude/latitude in SRID 4326. GeoJSON coordinate order is [longitude, latitude], while many UI interfaces display latitude first. Geographic distance uses ST_DWithin with geography casts so distances are metres. A transaction commits related writes together; pessimistic row locks serialize competing report votes. These mechanisms protect consistency but do not replace abuse prevention or prove an observation true.
 
 Report confidence (community votes), moderator verification (review decision), contributor history (ten currently verified reports), identity authentication (phone/session), and delivery acceptance (push provider response) are separate concepts.
@@ -98,7 +100,7 @@ Normal workspace execution uses backend as the API working directory. Config loa
 | SMS_API_URL / SMS_API_KEY / SMS_SENDER_ID | absent | Required in production with `OTP_DELIVERY_DRIVER=sms`; the SMS driver posts JSON to the configured URL |
 | WHATSAPP_OTP_TTL_SECONDS / WHATSAPP_OTP_MAX_ATTEMPTS | 300 / 3 | Code lifetime and failed-attempt limit |
 | WHATSAPP_OTP_RATE_LIMIT / WHATSAPP_OTP_RATE_WINDOW_SECONDS | 3 / 900 | Per-phone request limit and window |
-| NIPOST_API_KEY / NIPOST_BASE_URL / NIPOST_LOOKUP_LEVEL | empty / https://api.postcode.gov.ng / 1 | Postcode lookup for report enrichment; empty key leaves format-only validation |
+| NIPOST_API_KEY / NIPOST_BASE_URL / NIPOST_LOOKUP_LEVEL | empty / https://api.postcode.gov.ng / 1 | NIPOST postcode finder; autocomplete, lookup, and reverse geocoding power the primary report/feed/alert location flow. An empty key leaves format-only validation and manual area fallback |
 | WEB_PUSH_PUBLIC_KEY / WEB_PUSH_PRIVATE_KEY | absent | VAPID pair required outside demo auto-generation |
 | WEB_PUSH_SUBJECT | example mailto:demo@example.com | Push application contact identifier; placeholders are rejected in production |
 | DEMO_PUSH_KEYS_FILE | .local/web-push-keys.json | Persistent private development VAPID pair |

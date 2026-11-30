@@ -23,15 +23,19 @@ import { ApiPropertyOptional } from '@nestjs/swagger';
 import { ReportCategory } from '../interfaces/report.interface.js';
 
 export class LocationDto {
+  @ApiPropertyOptional({ example: 3.3711, description: 'Fallback or resolved longitude' })
+  @IsOptional()
   @IsNumber()
   @Min(-180)
   @Max(180)
-  longitude: number;
+  longitude?: number;
 
+  @ApiPropertyOptional({ example: 6.5158, description: 'Fallback or resolved latitude' })
+  @IsOptional()
   @IsNumber()
   @Min(-90)
   @Max(90)
-  latitude: number;
+  latitude?: number;
 
   @IsOptional()
   @IsNumber()

@@ -17,6 +17,13 @@ import { PostcodeService } from './postcode.service.js';
 export class PostcodeController {
   constructor(private readonly postcodeService: PostcodeService) {}
 
+  @Get('status')
+  @ApiOperation({ summary: 'NIPOST integration availability' })
+  @ApiOkResponse({ description: 'Whether live NIPOST lookups are configured' })
+  status() {
+    return this.postcodeService.status();
+  }
+
   @Get('lookup')
   @ApiOperation({
     summary: 'Validate a NIPOST postcode (level 1 is free)',

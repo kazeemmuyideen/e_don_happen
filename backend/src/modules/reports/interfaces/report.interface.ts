@@ -64,6 +64,7 @@ export interface ReportResponse {
 }
 
 export interface FeedQueryParams {
+  postcode?: string;
   latitude?: number;
   longitude?: number;
   radius?: number;
@@ -89,6 +90,7 @@ export interface MapPoint {
 }
 
 export interface MapPointsQueryParams {
+  postcode?: string;
   latitude?: number;
   longitude?: number;
   radius?: number;

@@ -1,8 +1,22 @@
 import { Type } from 'class-transformer';
-import { IsEnum, IsInt, IsNumber, IsOptional, Max, Min } from 'class-validator';
+import {
+  IsEnum,
+  IsInt,
+  IsNumber,
+  IsOptional,
+  IsString,
+  Max,
+  MaxLength,
+  Min,
+} from 'class-validator';
 import { ReportCategory, ReportState } from '../interfaces/report.interface.js';
 
 export class MapPointsQueryDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(11)
+  postcode?: string;
+
   @IsOptional()
   @Type(() => Number)
   @IsNumber()

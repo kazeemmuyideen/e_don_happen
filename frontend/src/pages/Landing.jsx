@@ -7,12 +7,12 @@ const STEPS = [
   {
     number: '01',
     title: 'Create your account',
-    text: 'Sign up with your name, phone number and pilot area. Verify the number through a WhatsApp code — no email or password.',
+    text: 'Sign up with your name, phone number and NIPOST postcode. Verify the number through a WhatsApp code — no email or password.',
   },
   {
     number: '02',
-    title: 'Pick your pilot area',
-    text: 'Choose the Lagos area you want alerts for. You can change the area, radius and categories later in Preferences.',
+    title: 'Find your place',
+    text: 'Enter a NIPOST postcode, use your current location, or paste a Google Maps link. Manual area choice is only a fallback.',
   },
   {
     number: '03',
@@ -23,8 +23,8 @@ const STEPS = [
 
 const FEATURES = [
   {
-    title: 'Area and radius alerts',
-    text: 'Reports are matched to the area and radius you choose, so you see nearby activity instead of the whole city.',
+    title: 'Postcode-first local alerts',
+    text: 'Reports are matched to the NIPOST postcode location you find, so you see nearby activity instead of the whole city.',
     icon: <path d="M12 21s7-5.5 7-11a7 7 0 1 0-14 0c0 5.5 7 11 7 11z" />,
   },
   {
@@ -33,8 +33,8 @@ const FEATURES = [
     icon: <path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z" />,
   },
   {
-    title: 'WhatsApp verification',
-    text: 'A short code sent through WhatsApp confirms your number. Production requires WhatsApp and an approved message template.',
+    title: 'Official NIPOST finder',
+    text: 'Find an assigned postcode by building, current location, or map link using the national postcode service.',
     icon: (
       <>
         <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
@@ -55,7 +55,7 @@ const FEATURES = [
   },
   {
     title: 'Private by design',
-    text: 'Public reports use an approximate area centre, not your precise address. Do not include names or private addresses in reports.',
+    text: 'Public reports show only the area-level postcode, never the building-level code. Do not include names or private addresses in reports.',
     icon: (
       <>
         <rect x="4" y="10" width="16" height="11" rx="2" />
@@ -76,7 +76,7 @@ const FEATURES = [
 ]
 
 const STATS = [
-  { value: '1', label: 'Pilot area at a time' },
+  { value: '3', label: 'Ways to find a postcode' },
   { value: '9', label: 'Report categories' },
   { value: '20s', label: 'Inbox refresh interval' },
   { value: '0', label: 'Emergency services contacted' },
@@ -109,11 +109,11 @@ const TESTIMONIALS = [
 const FAQS = [
   {
     q: 'What is "E don happen"?',
-    a: 'It is a location-aware community reporting app. You register with a phone number verified through WhatsApp, choose a pilot area, and see reports and alerts matched to that area.',
+    a: 'It is a postcode-first community reporting app. You register with a phone number verified through WhatsApp, find your NIPOST postcode, and see reports and alerts matched to that location.',
   },
   {
-    q: 'How do local governments work?',
-    a: 'The pilot supports up to three selected areas, with radius and category filters. You can change them in Preferences, and reports saved offline are queued until you reconnect.',
+    q: 'How is a location chosen?',
+    a: 'NIPOST postcode finding is primary: enter a code, use your current location, or paste a map link. Selected areas remain available as a fallback, with radius and category filters. Offline reports queue until you reconnect.',
   },
   {
     q: 'Is it free to use?',
@@ -121,7 +121,7 @@ const FAQS = [
   },
   {
     q: 'Who can see my location?',
-    a: 'Public reports use an approximate area centre. Responders receiving an SOS see a rounded point, your display name and any message you add. Never include names or private addresses in a report.',
+    a: 'Public reports show the area-level postcode and an approximate point, never the building-level code. Responders receiving an SOS see a rounded point, your display name and any message you add. Never include names or private addresses in a report.',
   },
   {
     q: 'Do I need to keep the app open?',
@@ -154,9 +154,10 @@ export default function Landing() {
               <span className="text-primary-dark">E don happen.</span>
             </h1>
             <p className="mt-5 max-w-lg text-base leading-relaxed text-ink-soft sm:text-lg">
-              Choose a Lagos pilot area, verify your phone through WhatsApp, and see
-              reports from neighbours in that area. Confirm or dispute what you see,
-              and let moderators verify what matters. No emergency dispatch.
+              Find your place with an official NIPOST postcode, verify your phone
+              through WhatsApp, and see reports from neighbours around that
+              location. Confirm or dispute what you see, and let moderators verify
+              what matters. No emergency dispatch.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Link to="/register" className="btn-primary">
@@ -195,7 +196,7 @@ export default function Landing() {
                   <span className="text-sm font-bold text-ink">E don happen</span>
                   <span className="flex items-center gap-1.5 rounded-full bg-primary-soft px-2.5 py-1 text-[10px] font-semibold text-ink">
                     <span className="size-1.5 rounded-full bg-primary" />
-                    Yaba
+                    EK 01 A03
                   </span>
                 </div>
                 <div className="space-y-3 p-4">
@@ -241,7 +242,7 @@ export default function Landing() {
               Three steps. That is all.
             </h2>
             <p className="mt-4 text-sm leading-relaxed text-white/60 sm:text-base">
-              A guided look at sign-up, area choice and where local alerts would appear.
+              A guided look at sign-up, postcode finding and where local alerts would appear.
             </p>
           </div>
           <div className="mt-12 grid gap-6 md:grid-cols-3">

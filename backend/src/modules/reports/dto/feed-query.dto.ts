@@ -14,6 +14,11 @@ import { ReportCategory, ReportState } from '../interfaces/report.interface.js';
 
 export class FeedQueryDto {
   @IsOptional()
+  @IsString()
+  @MaxLength(11)
+  postcode?: string;
+
+  @IsOptional()
   @Type(() => Number)
   @IsNumber()
   @Min(-90)

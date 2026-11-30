@@ -3,6 +3,7 @@ import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { api, saveSession } from '../lib/api.js';
 import { restorePushForCurrentUser } from '../lib/push.js';
 import AreaMultiSelect from '../components/AreaMultiSelect.jsx';
+import PostcodeFinder from '../components/PostcodeFinder.jsx';
 import { AREAS, CATEGORIES } from '../data/areas.js';
 
 const OTP_WINDOW_MS = 15 * 60 * 1000;
@@ -42,6 +43,7 @@ export default function Auth({ register = false }) {
   const [targetPhone, setTargetPhone] = useState('');
   const [name, setName] = useState('');
   const [consent, setConsent] = useState(false);
+  const [postcode, setPostcode] = useState(null);
   const [areas, setAreas] = useState(['Yaba']);
   const [otp, setOtp] = useState('');
   const [sent, setSent] = useState(false);
@@ -88,6 +90,7 @@ export default function Auth({ register = false }) {
     setTargetPhone('');
     setName('');
     setConsent(false);
+    setPostcode(null);
     setAreas(['Yaba']);
     setOtp('');
     setSent(false);
@@ -191,11 +194,36 @@ export default function Auth({ register = false }) {
         const auth = {
           headers: { Authorization: `Bearer ${result.accessToken}` },
         };
+        const resolvedPoint =
+          postcode &&
+          Number.isFinite(Number(postcode.latitude)) &&
+          Number.isFinite(Number(postcode.longitude));
+        const subscriptionAreas = [
+          ...(resolvedPoint
+            ? [
+                {
+                  name: postcode.area || postcode.display,
+                  latitude: Number(postcode.latitude),
+                  longitude: Number(postcode.longitude),
+                  areaOrRadius: 5,
+                  postcode: postcode.postcode,
+                },
+              ]
+            : []),
+          ...(areas.length ? areas : ['Yaba']).map((name) => ({
+            ...AREAS[name],
+            name,
+            areaOrRadius: 5,
+          })),
+        ];
         await api(
           '/auth/profile',
           {
             method: 'PUT',
-            body: { displayName: name.trim(), lgas: areas },
+            body: {
+              displayName: name.trim(),
+              lgas: postcode?.lga ? [postcode.lga, ...areas] : areas,
+            },
             ...auth,
           },
           false,
@@ -209,12 +237,13 @@ export default function Auth({ register = false }) {
                 body: {
                   category,
                   areaOrRadius: 5,
-                  ...AREAS[areas[0] || 'Yaba'],
-                  areas: (areas.length ? areas : ['Yaba']).map((name) => ({
-                    ...AREAS[name],
-                    name,
-                    areaOrRadius: 5,
-                  })),
+                  ...(resolvedPoint
+                    ? {
+                        latitude: Number(postcode.latitude),
+                        longitude: Number(postcode.longitude),
+                      }
+                    : AREAS[areas[0] || 'Yaba']),
+                  areas: subscriptionAreas,
                   priorityThreshold: 'normal',
                 },
                 ...auth,
@@ -317,10 +346,16 @@ export default function Auth({ register = false }) {
                       </p>
                     )}
                   </label>
+                  <PostcodeFinder
+                    value={postcode}
+                    onChange={setPostcode}
+                    label="Your primary postcode location"
+                    compact
+                  />
                   <AreaMultiSelect
                     value={areas}
                     onChange={setAreas}
-                    label="Your areas"
+                    label="Fallback areas"
                   />
                 </>
               )}

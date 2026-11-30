@@ -30,7 +30,9 @@ import { NotificationsService } from '../../notifications/notifications.service.
 import {
   PostcodeAreaDetails,
   PostcodeService,
+  PostcodeValidation,
 } from '../../postcode/postcode.service.js';
+import { formatPostcodeArea } from '../../postcode/utils/postcode.js';
 
 @Injectable()
 export class ReportsService {
@@ -55,6 +57,7 @@ export class ReportsService {
     const postcode = dto.location.postcode
       ? await this.postcode.validateForReport(dto.location.postcode)
       : null;
+    const [longitude, latitude] = this.resolveCoordinates(dto.location, postcode);
     const report = await this.db.transaction(async (manager) => {
       const report = await manager.save(
         Report,
@@ -65,9 +68,9 @@ export class ReportsService {
           observedAt,
           coordinatesOrArea: {
             type: 'Point',
-            coordinates: [dto.location.longitude, dto.location.latitude],
+            coordinates: [longitude, latitude],
           },
-          locationPrecision: 'approximate',
+          locationPrecision: postcode?.source === 'nipost' ? 'approximate' : 'area',
           evidenceReferences: [],
           metadata: this.buildMetadata(dto.location, postcode),
           state: ReportState.UNVERIFIED,
@@ -151,7 +154,12 @@ export class ReportsService {
       observedAt: report.observedAt,
       submittedAt: report.submittedAt,
       areaName: report.metadata?.areaName || 'Lagos',
-      postcode: report.metadata?.postcode || undefined,
+      postcodeArea:
+        report.metadata?.postcodeArea ||
+        (report.metadata?.postcode
+          ? formatPostcodeArea(report.metadata.postcode)
+          : undefined),
+      postcodeVerified: report.metadata?.postcodeSource === 'nipost',
       locationPrecision: report.locationPrecision,
       coordinates: {
         type: 'Point',
@@ -186,13 +194,10 @@ export class ReportsService {
   }
 
   private buildMetadata(
-    location: { areaName?: string },
-    postcode: {
-      postcode: string;
-      display: string;
-      source: string;
-      area: PostcodeAreaDetails | null;
-    } | null,
+    location: { areaName?: string; postcode?: string },
+    postcode:
+      | (PostcodeValidation & { area: PostcodeAreaDetails | null })
+      | null,
   ) {
     const area =
       postcode?.area?.localityName ||
@@ -203,8 +208,10 @@ export class ReportsService {
       areaName: area,
       ...(postcode && {
         postcode: postcode.postcode,
+        postcodeArea: formatPostcodeArea(postcode.postcode),
         postcodeDisplay: postcode.display,
         postcodeSource: postcode.source,
+        postcodeVerified: postcode.source === 'nipost',
         ...(postcode.area?.stateName && {
           stateName: postcode.area.stateName,
         }),
@@ -212,8 +219,30 @@ export class ReportsService {
         ...(postcode.area?.localityName && {
           localityName: postcode.area.localityName,
         }),
+        ...(postcode.area?.address && { address: postcode.area.address }),
       }),
     };
+  }
+
+  private resolveCoordinates(
+    location: { latitude?: number; longitude?: number },
+    postcode:
+      | (PostcodeValidation & { area: PostcodeAreaDetails | null })
+      | null,
+  ): [number, number] {
+    if (
+      (location.latitude === undefined) !== (location.longitude === undefined)
+    )
+      throw new BadRequestException(
+        'Latitude and longitude must be supplied together.',
+      );
+    const latitude = location.latitude ?? postcode?.coordinates?.latitude;
+    const longitude = location.longitude ?? postcode?.coordinates?.longitude;
+    if (latitude === undefined || longitude === undefined)
+      throw new BadRequestException(
+        'Provide coordinates or a postcode resolved from your location or a map link.',
+      );
+    return [longitude, latitude];
   }
 
   async updateReport(userId: string, id: string, dto: UpdateReportDto) {
@@ -238,9 +267,13 @@ export class ReportsService {
       const postcode = dto.location.postcode
         ? await this.postcode.validateForReport(dto.location.postcode)
         : null;
+      const [longitude, latitude] = this.resolveCoordinates(
+        dto.location,
+        postcode,
+      );
       report.coordinatesOrArea = {
         type: 'Point',
-        coordinates: [dto.location.longitude, dto.location.latitude],
+        coordinates: [longitude, latitude],
       };
       report.metadata = {
         ...report.metadata,

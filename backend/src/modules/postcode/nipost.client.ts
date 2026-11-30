@@ -17,6 +17,16 @@ export interface NipostLookupResult {
   };
   recent_house_address?: { recent: string };
   building_use_status?: string;
+  latitude?: number;
+  longitude?: number;
+  coordinate?: [number, number];
+  coordinates?: [number, number];
+  geo_location?: {
+    latitude?: number;
+    longitude?: number;
+    lat?: number;
+    lng?: number;
+  };
 }
 
 export interface NipostAutocompleteSuggestion {

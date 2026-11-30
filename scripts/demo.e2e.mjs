@@ -298,7 +298,14 @@ test('frontend-facing API journey and trust boundaries', async (t) => {
         201,
         JSON.stringify(created.data) + '\n' + serverLog,
       );
-      assert.equal(created.data.postcode, 'FC02A09DB09');
+      assert.equal(created.data.postcodeArea, 'FC 02 A09');
+      assert.equal(created.data.postcodeVerified, false);
+      const filtered = await call(
+        `/reports?postcode=FC-02-A09&limit=20`,
+        { token: author.token },
+      );
+      assert.equal(filtered.status, 200);
+      assert.ok(filtered.data.some((item) => item.id === created.data.id));
       const stored = await db.query(
         'SELECT metadata FROM reports WHERE id = $1',
         [created.data.id],
@@ -325,7 +332,7 @@ test('frontend-facing API journey and trust boundaries', async (t) => {
         },
       });
       assert.equal(updated.status, 200);
-      assert.equal(updated.data.postcode, 'EK01A03FK01');
+      assert.equal(updated.data.postcodeArea, 'EK 01 A03');
       const badUpdate = await call(`/reports/${created.data.id}`, {
         token: author.token,
         method: 'PUT',
@@ -341,6 +348,9 @@ test('frontend-facing API journey and trust boundaries', async (t) => {
       assert.equal(badLevel.status, 400);
       const badReverse = await call('/postcode/reverse?lat=99&lng=0');
       assert.equal(badReverse.status, 400);
+      const status = await call('/postcode/status');
+      assert.equal(status.status, 200);
+      assert.equal(typeof status.data.configured, 'boolean');
     },
   );
   await t.test(

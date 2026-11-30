@@ -40,9 +40,16 @@ export class ReportsRepository {
       .createQueryBuilder('report')
       .leftJoin('report.reporter', 'reporter')
       .addSelect(['reporter.id', 'reporter.displayName'])
-      .where('report.state IN (:...states)', {
-        states: PUBLIC_REPORT_STATES,
+        .where('report.state IN (:...states)', {
+          states: PUBLIC_REPORT_STATES,
+        });
+
+    if (params.postcode) {
+      const prefix = params.postcode.replace(/[\s-]/g, '').toUpperCase();
+      query.andWhere("report.metadata->>'postcode' LIKE :postcode", {
+        postcode: `${prefix}%`,
       });
+    }
 
     if (
       params.latitude !== undefined &&
@@ -101,9 +108,16 @@ export class ReportsRepository {
       .addSelect('report.state', 'state')
       .addSelect('ST_X(report.coordinates_or_area)', 'lng')
       .addSelect('ST_Y(report.coordinates_or_area)', 'lat')
-      .where('report.state IN (:...states)', {
-        states: PUBLIC_REPORT_STATES,
+        .where('report.state IN (:...states)', {
+          states: PUBLIC_REPORT_STATES,
+        });
+
+    if (params.postcode) {
+      const prefix = params.postcode.replace(/[\s-]/g, '').toUpperCase();
+      query.andWhere("report.metadata->>'postcode' LIKE :postcode", {
+        postcode: `${prefix}%`,
       });
+    }
 
     if (
       params.latitude !== undefined &&

@@ -7,14 +7,20 @@ import {
   type NipostLookupResult,
   type NipostReverseResult,
 } from './nipost.client.js';
-import { normalizePostcode, formatPostcodeDisplay } from './utils/postcode.js';
+import {
+  normalizePostcode,
+  formatPostcodeDisplay,
+  formatPostcodeArea,
+  extractNipostCoordinates,
+} from './utils/postcode.js';
 
 export interface PostcodeValidation {
   postcode: string;
   display: string;
+  areaDisplay: string;
   valid: boolean;
-  /** 'nipost' when confirmed against the NIPOST API, 'format' when offline only */
   source: 'nipost' | 'format';
+  coordinates?: { latitude: number; longitude: number };
   lookup?: NipostLookupResult;
 }
 
@@ -45,20 +51,20 @@ export class PostcodeService {
     return this.client.configured;
   }
 
-  /**
-   * Validates a postcode. Format is always checked offline; when the
-   * NIPOST API is configured the code is also confirmed against the
-   * gateway (level 1 is free). NIPOST outages degrade to format-only
-   * validation rather than rejecting reports.
-   */
+  status(): { configured: boolean; lookupLevel: number } {
+    return { configured: this.client.configured, lookupLevel: this.lookupLevel };
+  }
+
   async lookup(code: string, level = 1): Promise<PostcodeValidation> {
     const compact = normalizePostcode(code);
     const { data } = await this.client.lookup(compact, level);
     return {
-      postcode: data.postcode ?? compact,
+      postcode: normalizePostcode(data.postcode || compact),
       display: formatPostcodeDisplay(compact),
+      areaDisplay: formatPostcodeArea(compact),
       valid: data.valid !== false,
       source: 'nipost',
+      coordinates: extractNipostCoordinates(data) ?? undefined,
       lookup: data,
     };
   }
@@ -100,6 +106,7 @@ export class PostcodeService {
       return {
         postcode: compact,
         display,
+        areaDisplay: formatPostcodeArea(compact),
         valid: true,
         source: 'format',
         area: null,
@@ -122,6 +129,7 @@ export class PostcodeService {
       return {
         postcode: compact,
         display,
+        areaDisplay: formatPostcodeArea(compact),
         valid: true,
         source: 'format',
         area: null,
@@ -138,8 +146,10 @@ export class PostcodeService {
     return {
       postcode: compact,
       display,
+      areaDisplay: formatPostcodeArea(compact),
       valid: true,
       source: 'nipost',
+      coordinates: extractNipostCoordinates(data) ?? undefined,
       lookup: data,
       area: address
         ? {

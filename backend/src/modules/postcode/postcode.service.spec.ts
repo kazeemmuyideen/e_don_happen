@@ -3,7 +3,12 @@ import { BadRequestException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PostcodeService } from './postcode.service.js';
 import { NipostClient, NipostApiError } from './nipost.client.js';
-import { normalizePostcode, formatPostcodeDisplay } from './utils/postcode.js';
+import {
+  normalizePostcode,
+  formatPostcodeDisplay,
+  formatPostcodeArea,
+  extractNipostCoordinates,
+} from './utils/postcode.js';
 
 describe('PostcodeService', () => {
   let service: PostcodeService;
@@ -58,6 +63,23 @@ describe('PostcodeService', () => {
     it('formats a compact code for display', () => {
       expect(formatPostcodeDisplay('EK01A03FK01')).toBe('EK 01 A03 FK 01');
     });
+
+    it('formats the public area-level postcode', () => {
+      expect(formatPostcodeArea('ek-01-a03-fk-01')).toBe('EK 01 A03');
+    });
+
+    it('extracts NIPOST coordinates from supported response shapes', () => {
+      expect(extractNipostCoordinates({ coordinate: [6.51, 3.37] })).toEqual({
+        latitude: 6.51,
+        longitude: 3.37,
+      });
+      expect(
+        extractNipostCoordinates({
+          geo_location: { latitude: '6.52', longitude: '3.38' },
+        }),
+      ).toEqual({ latitude: 6.52, longitude: 3.38 });
+      expect(extractNipostCoordinates({ valid: true })).toBeNull();
+    });
   });
 
   describe('validateForReport', () => {
@@ -69,6 +91,7 @@ describe('PostcodeService', () => {
       expect(result.valid).toBe(true);
       expect(result.source).toBe('format');
       expect(result.postcode).toBe('EK01A03FK01');
+      expect(result.areaDisplay).toBe('EK 01 A03');
       expect(result.area).toBeNull();
       expect(client.lookup).not.toHaveBeenCalled();
     });
@@ -143,6 +166,7 @@ describe('PostcodeService', () => {
       expect(client.lookup).toHaveBeenCalledWith('EK01A03FK01', 1);
       expect(result.valid).toBe(true);
       expect(result.source).toBe('nipost');
+      expect(result.areaDisplay).toBe('EK 01 A03');
     });
   });
 

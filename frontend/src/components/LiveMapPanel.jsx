@@ -29,26 +29,54 @@ function MapError({ error, onRetry }) {
   );
 }
 
-export default function LiveMapPanel({ areas = ['Yaba'], radius = 5, category = '', onOpenReport }) {
+export default function LiveMapPanel({ areas = ['Yaba'], primary = null, radius = 5, category = '', onOpenReport }) {
   const [points, setPoints] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [focus, setFocus] = useState(null);
   const [updatedAt, setUpdatedAt] = useState(null);
   const areaKey = areas.join('|');
+  const primaryPoint =
+    primary &&
+    Number.isFinite(Number(primary.latitude)) &&
+    Number.isFinite(Number(primary.longitude))
+      ? {
+          name: primary.area || primary.display || 'Postcode',
+          latitude: Number(primary.latitude),
+          longitude: Number(primary.longitude),
+        }
+      : null;
+  const primaryKey = primaryPoint ? `${primaryPoint.latitude},${primaryPoint.longitude}` : '';
 
   const load = useCallback(async () => {
     const controller = new AbortController();
     setLoading(true);
     try {
+      const queries = primaryPoint
+        ? [
+            new URLSearchParams({
+              latitude: String(primaryPoint.latitude),
+              longitude: String(primaryPoint.longitude),
+              radius: String(radius * 1000),
+              limit: '2000',
+              ...(primary.postcode ? { postcode: primary.postcode } : {}),
+              ...(category ? { category } : {}),
+            }),
+          ]
+        : areaKey
+            .split('|')
+            .filter(Boolean)
+            .map((name) => {
+              const query = areaQuery(name, radius, category);
+              query.set('limit', '2000');
+              return query;
+            });
       const batches = await Promise.all(
-        areaKey.split('|').filter(Boolean).map(async (name) => {
-          const query = areaQuery(name, radius, category);
-          query.set('limit', '2000');
-          return api(`/reports/map-points?${query}`, {
+        queries.map(async (query) =>
+          api(`/reports/map-points?${query}`, {
             signal: controller.signal,
-          });
-        }),
+          }),
+        ),
       );
       const merged = new Map();
       for (const batch of batches) {
@@ -65,7 +93,7 @@ export default function LiveMapPanel({ areas = ['Yaba'], radius = 5, category = 
     } finally {
       setLoading(false);
     }
-  }, [areaKey, radius, category]);
+  }, [areaKey, category, primary, primaryKey, radius]);
 
   useEffect(() => {
     void load();
@@ -73,10 +101,12 @@ export default function LiveMapPanel({ areas = ['Yaba'], radius = 5, category = 
   }, [load]);
 
   const bounds = useMemo(() => {
-    const centers = areaKey
-      .split('|')
-      .filter((name) => AREAS[name])
-      .map((name) => AREAS[name]);
+    const centers = primaryPoint
+      ? [primaryPoint]
+      : areaKey
+          .split('|')
+          .filter((name) => AREAS[name])
+          .map((name) => AREAS[name]);
     const list = centers.length ? centers : [{ latitude: 6.5244, longitude: 3.3792 }];
     const latDelta = radius / 111 + 0.02;
     const avgLat = list.reduce((sum, point) => sum + point.latitude, 0) / list.length;
@@ -93,7 +123,7 @@ export default function LiveMapPanel({ areas = ['Yaba'], radius = 5, category = 
       latitudeSpan: Math.max(maxLatitude - minLatitude, 0.01),
       longitudeSpan: Math.max(maxLongitude - minLongitude, 0.01),
     };
-  }, [areaKey, radius]);
+  }, [areaKey, primaryKey, radius]);
 
   const project = useCallback(
     (latitude, longitude) => ({
@@ -133,7 +163,8 @@ export default function LiveMapPanel({ areas = ['Yaba'], radius = 5, category = 
         <div>
           <h2 className="text-xl font-bold">Live map</h2>
           <p className="mt-1 text-sm text-ink-soft">
-            Approximate centres across {areas.join(', ')} within {radius} km.
+            Approximate centres around{' '}
+            {primaryPoint ? primaryPoint.name : areas.join(', ')} within {radius} km.
           </p>
         </div>
         <button
@@ -166,32 +197,53 @@ export default function LiveMapPanel({ areas = ['Yaba'], radius = 5, category = 
             {[25, 50, 75].map((x) => (
               <line key={`x-${x}`} x1={x} y1="0" x2={x} y2="60" stroke="#d8ded8" strokeWidth="0.2" />
             ))}
-            {areaKey
-              .split('|')
-              .filter((name) => AREAS[name])
-              .map((name) => {
-                const position = project(AREAS[name].latitude, AREAS[name].longitude);
-                return (
-                  <g key={name}>
-                    <circle
-                      cx={position.x}
-                      cy={position.y}
-                      r="1.4"
-                      fill="none"
-                      stroke="#1f3d2b"
-                      strokeWidth="0.4"
-                    />
-                    <text
-                      x={position.x + 1.8}
-                      y={position.y + 1.2}
-                      fill="#1f3d2b"
-                      fontSize="2.6"
-                    >
-                      {name}
-                    </text>
-                  </g>
-                );
-              })}
+            {primaryPoint && (
+              <g>
+                <circle
+                  cx={project(primaryPoint.latitude, primaryPoint.longitude).x}
+                  cy={project(primaryPoint.latitude, primaryPoint.longitude).y}
+                  r="1.4"
+                  fill="none"
+                  stroke="#1f3d2b"
+                  strokeWidth="0.4"
+                />
+                <text
+                  x={project(primaryPoint.latitude, primaryPoint.longitude).x + 1.8}
+                  y={project(primaryPoint.latitude, primaryPoint.longitude).y + 1.2}
+                  fill="#1f3d2b"
+                  fontSize="2.6"
+                >
+                  {primaryPoint.name}
+                </text>
+              </g>
+            )}
+            {!primaryPoint &&
+              areaKey
+                .split('|')
+                .filter((name) => AREAS[name])
+                .map((name) => {
+                  const position = project(AREAS[name].latitude, AREAS[name].longitude);
+                  return (
+                    <g key={name}>
+                      <circle
+                        cx={position.x}
+                        cy={position.y}
+                        r="1.4"
+                        fill="none"
+                        stroke="#1f3d2b"
+                        strokeWidth="0.4"
+                      />
+                      <text
+                        x={position.x + 1.8}
+                        y={position.y + 1.2}
+                        fill="#1f3d2b"
+                        fontSize="2.6"
+                      >
+                        {name}
+                      </text>
+                    </g>
+                  );
+                })}
             {clusters.map((cluster, index) => (
               <g
                 key={`${cluster.x}-${cluster.y}-${index}`}

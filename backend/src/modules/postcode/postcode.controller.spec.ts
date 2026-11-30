@@ -8,6 +8,7 @@ describe('PostcodeController', () => {
 
   beforeEach(async () => {
     service = {
+      status: vi.fn(),
       lookup: vi.fn(),
       autocomplete: vi.fn(),
       reverseGeocode: vi.fn(),
@@ -27,6 +28,15 @@ describe('PostcodeController', () => {
 
   it('should be defined', () => {
     expect(controller).toBeDefined();
+  });
+
+  describe('status', () => {
+    it('reports NIPOST availability', () => {
+      const expected = { configured: true, lookupLevel: 1 };
+      service.status.mockReturnValue(expected);
+
+      expect(controller.status()).toBe(expected);
+    });
   });
 
   describe('lookup', () => {
