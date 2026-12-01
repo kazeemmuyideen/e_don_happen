@@ -8,6 +8,7 @@ import {
   Put,
   Query,
   UseGuards,
+  ParseUUIDPipe,
 } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import {
@@ -51,7 +52,7 @@ export class IncidentsController {
 
   @Get(':id')
   @ApiOperation({ summary: 'Get an incident with linked reports' })
-  get(@Param('id') id: string) {
+  get(@Param('id', ParseUUIDPipe) id: string) {
     return this.incidentsService.get(id);
   }
 
@@ -59,7 +60,7 @@ export class IncidentsController {
   @Roles(UserRole.MODERATOR, UserRole.SUPER_ADMIN)
   @ApiOperation({ summary: 'Update an incident summary, severity or status' })
   update(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @CurrentUserId() userId: string,
     @Body() dto: UpdateIncidentDto,
   ) {
@@ -70,7 +71,7 @@ export class IncidentsController {
   @Roles(UserRole.MODERATOR, UserRole.SUPER_ADMIN)
   @ApiOperation({ summary: 'Set incident verification state' })
   verify(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @CurrentUserId() userId: string,
     @Body() dto: VerifyIncidentDto,
   ) {
@@ -81,7 +82,7 @@ export class IncidentsController {
   @Roles(UserRole.MODERATOR, UserRole.SUPER_ADMIN)
   @ApiOperation({ summary: 'Link reports to an incident' })
   linkReports(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @CurrentUserId() userId: string,
     @Body() dto: LinkReportsDto,
   ) {
@@ -92,8 +93,8 @@ export class IncidentsController {
   @Roles(UserRole.MODERATOR, UserRole.SUPER_ADMIN)
   @ApiOperation({ summary: 'Unlink a report from an incident' })
   unlinkReport(
-    @Param('id') id: string,
-    @Param('reportId') reportId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('reportId', ParseUUIDPipe) reportId: string,
     @CurrentUserId() userId: string,
   ) {
     return this.incidentsService.unlinkReport(userId, id, reportId);

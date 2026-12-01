@@ -83,11 +83,10 @@ export class UserRepository {
   async findWithRelations(id: string): Promise<User | null> {
     return this.userRepository.findOne({
       where: { id },
-      relations: [
-        'locationPreference',
-        'responderProfiles',
-        'responderProfiles.community',
-      ],
+      relations: {
+        locationPreference: true,
+        responderProfiles: { community: true },
+      },
     });
   }
 }

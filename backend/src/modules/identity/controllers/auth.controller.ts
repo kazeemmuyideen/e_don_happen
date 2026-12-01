@@ -25,6 +25,7 @@ import {
   CompleteProfileDto,
   UpdateProfileDto,
   RefreshTokenDto,
+  LogoutDto,
   LoginResponseDto,
   AssignResponderDto,
   AssignCommunityAdminWithCommunityDto,
@@ -64,6 +65,16 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   async refreshToken(@Body() refreshTokenDto: RefreshTokenDto) {
     return this.authService.refreshToken(refreshTokenDto);
+  }
+
+  @Post('logout')
+  @UseGuards(AuthGuard('jwt'))
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Revoke refresh sessions for the current user' })
+  @ApiResponse({ status: 200, description: 'Logged out' })
+  @HttpCode(HttpStatus.OK)
+  async logout(@Request() req: any, @Body() dto: LogoutDto) {
+    return this.authService.logout(req.user.id, dto);
   }
 
   @Get('profile')

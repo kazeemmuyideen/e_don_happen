@@ -27,7 +27,7 @@ export class ReportsRepository {
   async findById(id: string): Promise<Report | null> {
     return this.reportRepository.findOne({
       where: { id },
-      relations: ['reporter'],
+      relations: { reporter: true },
       select: { reporter: { id: true, displayName: true } },
     });
   }

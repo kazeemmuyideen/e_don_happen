@@ -58,7 +58,12 @@ export class EvidenceService implements OnModuleInit, OnApplicationShutdown {
   ) {}
 
   async upload(userId: string, reportId: string, dto: UploadEvidenceDto) {
-    const buffer = this.decode(dto.data);
+    const maxBytes = this.maxBytes;
+    if (dto.data.length > this.maxEncodedLength(maxBytes))
+      throw new BadRequestException(
+        `Evidence file exceeds the ${Math.floor(maxBytes / 1024)}KB limit`,
+      );
+    const buffer = this.decode(dto.data, maxBytes);
     if (this.detectMime(buffer) !== dto.mimeType)
       throw new BadRequestException(
         'Evidence contents do not match the declared image type',
@@ -340,13 +345,29 @@ export class EvidenceService implements OnModuleInit, OnApplicationShutdown {
     return this.s3;
   }
 
-  private decode(data: string) {
+  private decode(data: string, maxBytes: number) {
     const base64 = data.includes(',') ? data.split(',').pop()! : data;
-    try {
-      return Buffer.from(base64, 'base64');
-    } catch {
+    if (!/^[A-Za-z0-9+/]*={0,2}$/.test(base64) || base64.length % 4 === 1) {
       throw new BadRequestException('Evidence data must be valid base64');
     }
+    const padding = base64.endsWith('==') ? 2 : base64.endsWith('=') ? 1 : 0;
+    const decodedBytes = Math.floor((base64.length * 3) / 4) - padding;
+    if (decodedBytes > maxBytes) {
+      throw new BadRequestException(
+        `Evidence file exceeds the ${Math.floor(maxBytes / 1024)}KB limit`,
+      );
+    }
+    const buffer = Buffer.from(base64, 'base64');
+    if (buffer.length > maxBytes) {
+      throw new BadRequestException(
+        `Evidence file exceeds the ${Math.floor(maxBytes / 1024)}KB limit`,
+      );
+    }
+    return buffer;
+  }
+
+  private maxEncodedLength(maxBytes: number) {
+    return Math.ceil((maxBytes * 4) / 3) + 4;
   }
 
   private detectMime(buffer: Buffer): string | null {

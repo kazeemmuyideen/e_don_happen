@@ -6,6 +6,7 @@ import {
   Post,
   Put,
   UseGuards,
+  ParseUUIDPipe,
 } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import {
@@ -54,14 +55,14 @@ export class SosController {
 
   @Get(':id')
   @ApiOperation({ summary: 'Get one SOS request I can access' })
-  get(@Param('id') id: string, @CurrentUserId() userId: string) {
+  get(@Param('id', ParseUUIDPipe) id: string, @CurrentUserId() userId: string) {
     return this.sosService.get(userId, id);
   }
 
   @Put(':id/acknowledge')
   @ApiOperation({ summary: 'Acknowledge an SOS dispatched to me' })
   acknowledge(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @CurrentUserId() userId: string,
     @Body() dto: AcknowledgeSosDto,
   ) {
@@ -71,7 +72,7 @@ export class SosController {
   @Put(':id/state')
   @ApiOperation({ summary: 'Resolve or cancel an SOS request' })
   updateState(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @CurrentUserId() userId: string,
     @Body() dto: UpdateSosStateDto,
   ) {

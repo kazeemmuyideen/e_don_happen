@@ -7,6 +7,11 @@ import AreaMultiSelect from '../components/AreaMultiSelect.jsx';
 import LiveMapPanel from '../components/LiveMapPanel.jsx';
 import DraftQueuePanel from '../components/DraftQueuePanel.jsx';
 import PostcodeFinder from '../components/PostcodeFinder.jsx';
+import AnalyticsPanel from '../components/AnalyticsPanel.jsx';
+import ConnectionStatus from '../components/ConnectionStatus.jsx';
+import ReportDetailPanel from '../components/ReportDetailPanel.jsx';
+import SavedPlaces from '../components/SavedPlaces.jsx';
+import StatusBadge from '../components/StatusBadge.jsx';
 import { disablePush } from '../lib/push.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
@@ -17,39 +22,19 @@ import {
   listDrafts,
   removeDraft,
 } from '../lib/drafts.js';
+import {
+  listSavedPlaces,
+  removeSavedPlace,
+  saveSavedPlace,
+} from '../lib/savedPlaces.js';
+import { formatTimestamp as when } from '../lib/format.js';
 import { AREAS, CATEGORIES, STATUS_HELP } from '../data/areas.js';
+import { PREFERENCE_CATEGORIES } from '../data/preferences.js';
 import { formatPostcodeInput } from '../lib/postcode.js';
 
 const field =
   'w-full rounded-xl border border-ink/15 bg-white px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-primary';
 const panel = 'rounded-3xl border border-ink/10 bg-white p-5 shadow-sm sm:p-6';
-
-function when(value) {
-  return new Date(value).toLocaleString('en-NG', {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-    timeZone: 'Africa/Lagos',
-  });
-}
-
-function Badge({ state }) {
-  const color =
-    state === 'verified'
-      ? 'bg-green-100 text-green-800'
-      : state === 'disputed'
-        ? 'bg-red-100 text-red-800'
-        : state === 'corroborated'
-          ? 'bg-blue-100 text-blue-800'
-          : 'bg-amber-100 text-amber-800';
-  return (
-    <span
-      title={STATUS_HELP[state]}
-      className={`rounded-full px-3 py-1 text-xs font-bold capitalize ${color}`}
-    >
-      {state}
-    </span>
-  );
-}
 
 function toError(value) {
   return value instanceof Error
@@ -147,7 +132,12 @@ export default function Dashboard() {
     description: '',
     observedAt: '',
   });
-  const [reason, setReason] = useState('');
+  const [queueFilters, setQueueFilters] = useState({
+    category: '',
+    status: '',
+    age: '',
+  });
+  const [savedPlaces, setSavedPlaces] = useState(() => listSavedPlaces());
 
   const generations = useRef({
     profile: 0,
@@ -225,6 +215,42 @@ export default function Dashboard() {
     setNotice(message);
     noticeTimer.current = setTimeout(() => setNotice(''), 5000);
   }, []);
+
+  const applyPlace = useCallback(
+    (target, place) => {
+      if (target === 'feed') setFeedPostcode(place);
+      if (target === 'report') setReportPostcode(place);
+      if (target === 'notifications') setPreferencesPostcode(place);
+      showNotice(`${place.display} applied to the ${
+        target === 'notifications' ? 'notification' : target
+      } postcode finder.`);
+    },
+    [showNotice],
+  );
+
+  const savePlace = useCallback(
+    (source, place) => {
+      try {
+        setSavedPlaces(saveSavedPlace(place));
+        showNotice(`${place.display} saved from ${source} to this device.`);
+      } catch (err) {
+        setPanelError('places', err);
+      }
+    },
+    [setPanelError, showNotice],
+  );
+
+  const removePlace = useCallback(
+    (id) => {
+      try {
+        setSavedPlaces(removeSavedPlace(id));
+        showNotice('Saved place removed.');
+      } catch (err) {
+        setPanelError('places', err);
+      }
+    },
+    [setPanelError, showNotice],
+  );
 
   const updateParams = useCallback(
     (updates, options = {}) => {
@@ -362,7 +388,7 @@ export default function Dashboard() {
     const id = begin('queue');
     setPanelLoading('queue', true);
     try {
-      const data = await api('/moderation/queue');
+      const data = await api('/moderation/queue?limit=100');
       if (!isCurrent('queue', id)) return;
       setQueue(Array.isArray(data) ? data : []);
       setPanelError('queue', null);
@@ -643,7 +669,7 @@ export default function Dashboard() {
     }, 'Your contribution was saved. Each account has one vote per report.');
   }
 
-  async function moderate(report, newState) {
+  async function moderate(report, newState, moderationReason) {
     await act(async () => {
       await api('/moderation/actions', {
         method: 'POST',
@@ -657,10 +683,9 @@ export default function Dashboard() {
                 ? 'remove'
                 : 'label',
           newState,
-          reason,
+          reason: moderationReason,
         },
       });
-      setReason('');
       closeReport();
     }, `Report marked ${newState}. An audit record was saved.`);
   }
@@ -704,6 +729,19 @@ export default function Dashboard() {
       ? reports.filter((r) => r.reporterId === profile?.id)
       : reports;
   const votable = ['unverified', 'corroborated', 'disputed'];
+  const filteredQueue = queue.filter((item) => {
+    if (queueFilters.category && item.category !== queueFilters.category)
+      return false;
+    if (queueFilters.status && item.currentState !== queueFilters.status)
+      return false;
+    if (!queueFilters.age || queueFilters.age === 'all') return true;
+    const submitted = Date.parse(item.submittedAt || '');
+    if (!Number.isFinite(submitted)) return false;
+    const ageHours = (Date.now() - submitted) / 36e5;
+    if (queueFilters.age === '24h') return ageHours <= 24 && ageHours >= 0;
+    if (queueFilters.age === '7d') return ageHours <= 168 && ageHours >= 0;
+    return ageHours <= 720 && ageHours >= 0;
+  });
 
   function emptyState() {
     return (
@@ -730,7 +768,7 @@ export default function Dashboard() {
           <span className="text-xs font-bold uppercase tracking-wider text-ink-soft">
             {item.category || 'report'} | {item.areaName || 'Lagos'}
           </span>
-          <Badge state={item.currentState} />
+          <StatusBadge state={item.currentState} />
           {item.flagCount > 0 && (
             <span className="rounded-full bg-amber-100 px-2 py-1 text-xs font-bold text-amber-900">
               {item.flagCount} flag{item.flagCount === 1 ? '' : 's'}
@@ -779,7 +817,7 @@ export default function Dashboard() {
               </span>
             )}
           </span>
-          <Badge state={report.state} />
+          <StatusBadge state={report.state} />
         </div>
         <button
           className="mt-3 block text-left text-lg font-bold leading-relaxed hover:underline"
@@ -858,7 +896,12 @@ export default function Dashboard() {
                 : 'Waiting for first update'}
             </p>
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <ConnectionStatus
+              drafts={drafts}
+              busy={flushing}
+              onRetry={() => void syncDraftQueue()}
+            />
             <button
               type="button"
               className="btn-outline"
@@ -869,11 +912,16 @@ export default function Dashboard() {
             </button>
             <button
               className="btn-ghost"
+              disabled={busy}
               onClick={async () => {
                 setBusy(true);
-                await disablePush().catch(() => {});
-                logout();
-                navigate('/login');
+                try {
+                  await disablePush().catch(() => {});
+                  await logout();
+                  navigate('/login');
+                } finally {
+                  setBusy(false);
+                }
               }}
             >
               Sign out
@@ -909,6 +957,7 @@ export default function Dashboard() {
         <div className="grid gap-6 lg:grid-cols-[1fr_290px]">
           <div className="min-w-0 space-y-5">
             <PanelError error={errors.drafts} />
+            <PanelError error={errors.places} />
             <DraftQueuePanel
               drafts={drafts}
               busy={flushing}
@@ -969,76 +1018,30 @@ export default function Dashboard() {
               />
             )}
             {selected && (
-              <div className="space-y-3 rounded-3xl border-2 border-primary p-3">
-                <div className="flex items-center justify-between px-2">
-                  <h2 className="font-bold">Report detail</h2>
-                  <button
-                    type="button"
-                    onClick={closeReport}
-                    className="text-sm underline"
-                  >
-                    Close detail
-                  </button>
-                </div>
-                {loading.detail && (
-                  <p role="status" className="px-3 text-xs text-ink-soft">
-                    Updating report…
-                  </p>
-                )}
-                <PanelError
-                  error={errors.detail}
-                  onRetry={() => fetchReport(selected.id)}
-                />
+              <ReportDetailPanel
+                report={selected}
+                profile={profile}
+                moderator={moderator}
+                busy={busy}
+                loading={loading.detail}
+                error={errors.detail}
+                onRetry={() => fetchReport(selected.id)}
+                onClose={closeReport}
+                onModerate={(state, moderationReason) =>
+                  moderate(selected, state, moderationReason)
+                }
+              >
                 {card(selected)}
-                <p className="px-3 text-xs text-ink-soft">
-                  Approximate location |{' '}
-                  {selected.coordinates?.coordinates?.join(', ')}. Exact
-                  coordinates and private contact details are hidden from the
-                  public feed.
-                </p>
                 <EvidencePanel
                   reportId={selected.id}
                   profile={profile}
                   canUpload={selected.reporterId === profile?.id || moderator}
                   onChanged={() => fetchReport(selected.id)}
                 />
-                {moderator && selected.reporterId !== profile?.id && (
-                  <div className={panel}>
-                    <label className="text-sm font-bold">
-                      Moderation reason
-                      <textarea
-                        className={`${field} mt-2`}
-                        minLength={10}
-                        maxLength={1000}
-                        value={reason}
-                        onChange={(e) => setReason(e.target.value)}
-                        placeholder="Explain what you reviewed (at least 10 characters)"
-                      />
-                    </label>
-                    <div className="mt-3 flex flex-wrap gap-2">
-                      {['verified', 'resolved', 'removed'].map((state) => (
-                        <button
-                          key={state}
-                          type="button"
-                          className="btn-outline capitalize"
-                          disabled={
-                            busy ||
-                            reason.trim().length < 10 ||
-                            selected.state === state ||
-                            (state === 'resolved' &&
-                              !['verified', 'corroborated', 'stale'].includes(
-                                selected.state,
-                              ))
-                          }
-                          onClick={() => moderate(selected, state)}
-                        >
-                          Mark {state}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
+              </ReportDetailPanel>
+            )}
+            {tab === 'Moderation' && moderator && (
+              <AnalyticsPanel role={profile?.role} compact />
             )}
             {['Nearby', 'My reports', 'Moderation'].includes(tab) && (
               <>
@@ -1051,7 +1054,9 @@ export default function Dashboard() {
                         : `Around ${feedPostcode?.area || area}`}
                   </h2>
                   <span className="text-sm text-ink-soft">
-                    {tab === 'Moderation' ? queue.length : items.length} reports
+                    {tab === 'Moderation'
+                      ? `${filteredQueue.length} of ${queue.length} reports`
+                      : `${items.length} reports`}
                     {(tab === 'Moderation'
                       ? loading.queue && loaded.queue
                       : loading.feed && loaded.feed)
@@ -1061,12 +1066,97 @@ export default function Dashboard() {
                 </div>
                 {tab === 'Moderation' ? (
                   <>
+                    <div className={`${panel} grid gap-3 sm:grid-cols-3`}>
+                      <label className="text-xs font-bold">
+                        Category
+                        <select
+                          className={`${field} mt-2`}
+                          value={queueFilters.category}
+                          onChange={(event) =>
+                            setQueueFilters({
+                              ...queueFilters,
+                              category: event.target.value,
+                            })
+                          }
+                        >
+                          <option value="">All categories</option>
+                          {CATEGORIES.map((item) => (
+                            <option key={item} value={item}>
+                              {item}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <label className="text-xs font-bold">
+                        Status
+                        <select
+                          className={`${field} mt-2`}
+                          value={queueFilters.status}
+                          onChange={(event) =>
+                            setQueueFilters({
+                              ...queueFilters,
+                              status: event.target.value,
+                            })
+                          }
+                        >
+                          <option value="">All statuses</option>
+                          {[
+                            ...new Set(
+                              [
+                                queueFilters.status,
+                                ...queue.map((item) => item.currentState),
+                              ].filter(Boolean),
+                            ),
+                          ].map((state) => (
+                            <option key={state} value={state}>
+                              {state}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <label className="text-xs font-bold">
+                        Age
+                        <select
+                          className={`${field} mt-2`}
+                          value={queueFilters.age}
+                          onChange={(event) =>
+                            setQueueFilters({
+                              ...queueFilters,
+                              age: event.target.value,
+                            })
+                          }
+                        >
+                          <option value="">Any age</option>
+                          <option value="24h">Last 24 hours</option>
+                          <option value="7d">Last 7 days</option>
+                          <option value="30d">Last 30 days</option>
+                        </select>
+                      </label>
+                    </div>
                     <PanelError error={errors.queue} onRetry={fetchQueue} />
                     {loading.queue && !loaded.queue ? (
                       <Skeleton label="Loading the review queue" />
-                    ) : queue.length ? (
-                      queue.map(queueCard)
-                    ) : errors.queue ? null : (
+                    ) : filteredQueue.length ? (
+                      filteredQueue.map(queueCard)
+                    ) : errors.queue ? null : queue.length ? (
+                      <div className={`${panel} py-10 text-center`}>
+                        <h3 className="text-lg font-bold">
+                          No queued reports match these filters
+                        </h3>
+                        <p className="mt-2 text-sm text-ink-soft">
+                          Clear a filter to see more of the loaded queue.
+                        </p>
+                        <button
+                          type="button"
+                          className="btn-outline mt-4"
+                          onClick={() =>
+                            setQueueFilters({ category: '', status: '', age: '' })
+                          }
+                        >
+                          Clear filters
+                        </button>
+                      </div>
+                    ) : (
                       emptyState()
                     )}
                   </>
@@ -1170,7 +1260,12 @@ export default function Dashboard() {
                 onProfileChanged={reload}
               />
             )}
-            {tab === 'Operations' && moderator && <OpsPanel />}
+            {tab === 'Operations' && moderator && (
+              <>
+                <AnalyticsPanel role={profile?.role} />
+                <OpsPanel />
+              </>
+            )}
             {tab === 'Notifications' && (
               <div className={panel}>
                 <h2 className="text-xl font-bold">Your local inbox</h2>
@@ -1300,24 +1395,41 @@ export default function Dashboard() {
                         Updating preferences…
                       </p>
                     )}
-                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                      {CATEGORIES.map((cat) => (
-                        <label
-                          key={cat}
-                          className="flex items-center gap-2 rounded-xl border border-ink/10 p-3 text-sm capitalize"
-                        >
-                          <input
-                            type="checkbox"
-                            checked={subscriptions.some(
-                              (s) => s.category === cat,
-                            )}
-                            onChange={() => toggleCategory(cat)}
-                            disabled={busy}
-                          />
-                          {cat}
-                        </label>
-                      ))}
-                    </div>
+                    <ul className="grid gap-3 sm:grid-cols-2">
+                      {PREFERENCE_CATEGORIES.map((item) => {
+                        const enabled = subscriptions.some(
+                          (s) => s.category === item.key,
+                        );
+                        return (
+                          <li
+                            key={item.key}
+                            className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-ink/10 p-3"
+                          >
+                            <div className="min-w-0">
+                              <p className="text-sm font-bold">{item.label}</p>
+                              <p className="mt-1 text-xs text-ink-soft">
+                                {item.description}
+                              </p>
+                              <p className="mt-1 text-xs font-semibold">
+                                {enabled
+                                  ? 'Enabled for this account'
+                                  : 'Disabled for this account'}
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              className="btn-outline shrink-0"
+                              aria-pressed={enabled}
+                              aria-label={`${enabled ? 'Disable' : 'Enable'} ${item.label} notifications`}
+                              disabled={busy}
+                              onClick={() => toggleCategory(item.key)}
+                            >
+                              {enabled ? 'Disable' : 'Enable'}
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
                   </>
                 )}
                 <button
@@ -1358,11 +1470,14 @@ export default function Dashboard() {
                   }
                 >
                   Save location and radius
-                </button>
+                 </button>
                 <div className="text-xs text-ink-soft">
                   {subscriptions.map((s) => (
                     <p key={s.category}>
-                      {s.category}: {s.areaOrRadius} km around{' '}
+                      {PREFERENCE_CATEGORIES.find(
+                        (item) => item.key === s.category,
+                      )?.label || s.category}
+                      : {s.areaOrRadius} km around{' '}
                       {s.areas?.length
                         ? s.areas.map((a) => a.name || 'Area').join(', ')
                         : `${Number(s.latitude || 6.5244).toFixed(2)}, ${Number(s.longitude || 3.3792).toFixed(2)}`}
@@ -1404,6 +1519,17 @@ export default function Dashboard() {
                 </p>
               </div>
             )}
+            <SavedPlaces
+              places={savedPlaces}
+              currents={{
+                feed: feedPostcode,
+                report: reportPostcode,
+                notifications: preferencesPostcode,
+              }}
+              onSave={savePlace}
+              onRemove={removePlace}
+              onApply={applyPlace}
+            />
             <div className={panel}>
               <h2 className="font-bold">Confidence, explained</h2>
               <dl className="mt-4 space-y-4">
@@ -1411,7 +1537,7 @@ export default function Dashboard() {
                   (state) => (
                     <div key={state}>
                       <dt>
-                        <Badge state={state} />
+                        <StatusBadge state={state} />
                       </dt>
                       <dd className="mt-2 text-xs leading-relaxed text-ink-soft">
                         {STATUS_HELP[state]}

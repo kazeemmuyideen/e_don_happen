@@ -44,4 +44,7 @@ export interface JwtPayload {
   phone: string;
   role: UserRole;
   communityId?: string;
+  jti?: string;
+  iat?: number;
+  exp?: number;
 }

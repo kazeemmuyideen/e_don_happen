@@ -97,4 +97,39 @@ describe('RateLimitMiddleware', () => {
     expect(res.status).toHaveBeenCalledWith(503);
     expect(next).not.toHaveBeenCalled();
   });
+
+  it.each(['POST', 'PUT', 'PATCH', 'DELETE'])(
+    'fails closed for %s requests when Redis is unavailable',
+    async (method) => {
+      redis.eval.mockRejectedValue(new Error('redis down'));
+      req.method = method;
+      req.originalUrl = '/api/reports';
+
+      await middleware.use(req, res, next);
+
+      expect(res.status).toHaveBeenCalledWith(503);
+      expect(next).not.toHaveBeenCalled();
+    },
+  );
+
+  it('fails closed for authenticated logout when Redis is unavailable', async () => {
+    redis.eval.mockRejectedValue(new Error('redis down'));
+    req.originalUrl = '/api/auth/logout';
+
+    await middleware.use(req, res, next);
+
+    expect(res.status).toHaveBeenCalledWith(503);
+    expect(next).not.toHaveBeenCalled();
+  });
+
+  it('allows plain reads when Redis is unavailable', async () => {
+    redis.eval.mockRejectedValue(new Error('redis down'));
+    req.method = 'GET';
+    req.originalUrl = '/api/reports?category=flood';
+
+    await middleware.use(req, res, next);
+
+    expect(res.status).not.toHaveBeenCalled();
+    expect(next).toHaveBeenCalledTimes(1);
+  });
 });

@@ -12,6 +12,7 @@ import { OtpService } from './services/otp.service.js';
 import { WhatsAppService } from './services/whatsapp.service.js';
 import { SmsOtpService } from './services/sms-otp.service.js';
 import { JwtTokenService } from './services/jwt.service.js';
+import { RefreshTokenService } from './services/refresh-token.service.js';
 import { UserRepository } from './repositories/user.repository.js';
 import { JwtStrategy } from './strategies/jwt.strategy.js';
 import { RolesGuard } from './guards/roles.guard.js';
@@ -37,10 +38,19 @@ import { getJwtSecret } from './utils/jwt-config.js';
     WhatsAppService,
     SmsOtpService,
     JwtTokenService,
+    RefreshTokenService,
     UserRepository,
     JwtStrategy,
     RolesGuard,
   ],
-  exports: [AuthService, UserRepository, JwtTokenService, OtpService, RolesGuard, JwtStrategy],
+  exports: [
+    AuthService,
+    UserRepository,
+    JwtTokenService,
+    RefreshTokenService,
+    OtpService,
+    RolesGuard,
+    JwtStrategy,
+  ],
 })
 export class IdentityModule {}

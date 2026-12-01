@@ -23,6 +23,7 @@ import {
 } from '@nestjs/swagger';
 import { EvidenceService } from '../services/evidence.service.js';
 import {
+  EVIDENCE_MAX_BYTES,
   ModerateEvidenceDto,
   UploadEvidenceDto,
 } from '../dto/evidence.dto.js';
@@ -47,7 +48,7 @@ export class EvidenceController {
   @Post('reports/:reportId/evidence/upload')
   @ApiConsumes('multipart/form-data')
   @UseInterceptors(
-    FileInterceptor('file', { limits: { fileSize: 6 * 1024 * 1024 } }),
+    FileInterceptor('file', { limits: { fileSize: EVIDENCE_MAX_BYTES } }),
   )
   @ApiOperation({ summary: 'Upload image evidence as multipart form data' })
   uploadFile(

@@ -1,9 +1,11 @@
 import { ConfigService } from '@nestjs/config';
-import webPush from 'web-push';
+import * as webPush from 'web-push';
 import { WebPushService } from './web-push.service.js';
 
 vi.mock('web-push', () => ({
-  default: { sendNotification: vi.fn(), setVapidDetails: vi.fn() },
+  generateVAPIDKeys: vi.fn(),
+  sendNotification: vi.fn(),
+  setVapidDetails: vi.fn(),
 }));
 
 describe('opt-in Web Push', () => {

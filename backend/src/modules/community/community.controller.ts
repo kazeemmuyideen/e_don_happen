@@ -8,6 +8,7 @@ import {
   Query,
   Put,
   UseGuards,
+  ParseUUIDPipe,
 } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import {
@@ -57,7 +58,7 @@ export class CommunityController {
 
   @Get(':id')
   @ApiOperation({ summary: 'Get a community with responders' })
-  get(@Param('id') id: string) {
+  get(@Param('id', ParseUUIDPipe) id: string) {
     return this.communityService.get(id);
   }
 
@@ -67,7 +68,7 @@ export class CommunityController {
   @Roles(...ADMIN_ROLES)
   @ApiOperation({ summary: 'Update community settings' })
   update(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @CurrentUserId() userId: string,
     @Body() dto: UpdateCommunityDto,
   ) {
@@ -80,7 +81,7 @@ export class CommunityController {
   @Roles(...ADMIN_ROLES)
   @ApiOperation({ summary: 'Find an account by phone before adding a responder' })
   lookupUser(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @CurrentUserId() userId: string,
     @Query() query: CommunityUserLookupDto,
   ) {
@@ -93,7 +94,7 @@ export class CommunityController {
   @Roles(...ADMIN_ROLES)
   @ApiOperation({ summary: 'Add or update a community responder' })
   addResponder(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @CurrentUserId() userId: string,
     @Body() dto: AddResponderDto,
   ) {
@@ -106,8 +107,8 @@ export class CommunityController {
   @Roles(...ADMIN_ROLES)
   @ApiOperation({ summary: 'Update a community responder' })
   updateResponder(
-    @Param('id') id: string,
-    @Param('userId') responderUserId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('userId', ParseUUIDPipe) responderUserId: string,
     @CurrentUserId() userId: string,
     @Body() dto: UpdateResponderDto,
   ) {
@@ -125,8 +126,8 @@ export class CommunityController {
   @Roles(...ADMIN_ROLES)
   @ApiOperation({ summary: 'Remove a community responder' })
   removeResponder(
-    @Param('id') id: string,
-    @Param('userId') responderUserId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('userId', ParseUUIDPipe) responderUserId: string,
     @CurrentUserId() userId: string,
   ) {
     return this.communityService.removeResponder(userId, id, responderUserId);
@@ -138,7 +139,7 @@ export class CommunityController {
   @Roles(...ADMIN_ROLES)
   @ApiOperation({ summary: 'Transfer community admin role' })
   assignAdmin(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @CurrentUserId() userId: string,
     @Body() dto: AssignCommunityAdminDto,
   ) {

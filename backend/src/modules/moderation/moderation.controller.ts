@@ -12,6 +12,7 @@ import {
   Body,
   Query,
   UseGuards,
+  ParseUUIDPipe,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -64,7 +65,7 @@ export class ModerationController {
   @ApiOperation({ summary: 'Get a moderation action by ID' })
   @ApiResponse({ status: 200, type: ModerationAction })
   @ApiResponse({ status: 404, description: 'Action not found' })
-  async getAction(@Param('id') id: string): Promise<ModerationAction | null> {
+  async getAction(@Param('id', ParseUUIDPipe) id: string): Promise<ModerationAction | null> {
     return this.moderationService.getAction(id);
   }
 
@@ -77,7 +78,7 @@ export class ModerationController {
   })
   @ApiResponse({ status: 404, description: 'Action not found' })
   async updateAction(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateModerationActionDto,
     @CurrentUserId() actorId: string,
   ): Promise<ModerationAction | null> {
@@ -128,7 +129,7 @@ export class ModerationController {
   @ApiResponse({ status: 403, description: 'Moderator only' })
   @ApiResponse({ status: 404, description: 'No pending appeal found' })
   async reviewAppeal(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: ReviewAppealDto,
     @CurrentUserId() moderatorId: string,
   ): Promise<ModerationAction> {
@@ -159,7 +160,7 @@ export class ModerationController {
   @ApiOperation({ summary: 'Get audit trail for a target' })
   @ApiResponse({ status: 200, type: [ModerationAction] })
   async getAuditTrail(
-    @Param('targetId') targetId: string,
+    @Param('targetId', ParseUUIDPipe) targetId: string,
   ): Promise<ModerationAction[]> {
     return this.moderationService.getAuditTrail(targetId);
   }
@@ -175,7 +176,7 @@ export class ModerationController {
   })
   @ApiResponse({ status: 200, description: 'Action counts by type' })
   async getModeratorStats(
-    @Param('moderatorId') moderatorId: string,
+    @Param('moderatorId', ParseUUIDPipe) moderatorId: string,
     @Query('since') since?: string,
   ): Promise<Record<string, number>> {
     return this.moderationService.getModeratorStats(
@@ -189,7 +190,7 @@ export class ModerationController {
   @ApiOperation({ summary: 'Quick approve a report' })
   @ApiResponse({ status: 200, description: 'Report approved' })
   async quickApprove(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @CurrentUserId() actorId: string,
     @Body() body: QuickApproveDto,
   ) {
@@ -206,7 +207,7 @@ export class ModerationController {
   @ApiOperation({ summary: 'Quick reject/remove a report' })
   @ApiResponse({ status: 200, description: 'Report rejected' })
   async quickReject(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @CurrentUserId() actorId: string,
     @Body() body: QuickReasonDto,
   ) {
@@ -223,7 +224,7 @@ export class ModerationController {
   @ApiOperation({ summary: 'Flag a report for review' })
   @ApiResponse({ status: 200, description: 'Report flagged' })
   async flagReport(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @CurrentUserId() actorId: string,
     @Body() body: QuickReasonDto,
   ) {

@@ -26,8 +26,27 @@ export function session() {
 export function saveSession(value) {
   sessionStorage.setItem(KEY, JSON.stringify(value));
 }
-export function logout() {
+export function clearSession() {
   sessionStorage.removeItem(KEY);
+}
+export async function logout() {
+  const current = session();
+  try {
+    if (current?.refreshToken) {
+      await api(
+        '/auth/logout',
+        {
+          method: 'POST',
+          body: { refreshToken: current.refreshToken },
+          timeout: 5000,
+        },
+        false,
+      );
+    }
+  } catch {
+  } finally {
+    clearSession();
+  }
 }
 
 export function isOfflineError(error) {
@@ -200,7 +219,8 @@ async function fetchOnce(path, options, retry, current) {
     response.status === 401 &&
     retry &&
     current?.refreshToken &&
-    path !== '/auth/refresh'
+    path !== '/auth/refresh' &&
+    path !== '/auth/logout'
   ) {
     refreshing ||= api(
       '/auth/refresh',
@@ -209,7 +229,12 @@ async function fetchOnce(path, options, retry, current) {
     )
       .then((refreshed) => {
         if (!refreshed?.accessToken) throw new Error('Missing access token');
-        saveSession({ ...current, accessToken: refreshed.accessToken });
+        const latest = session() || current;
+        saveSession({
+          ...latest,
+          accessToken: refreshed.accessToken,
+          refreshToken: refreshed.refreshToken || latest.refreshToken,
+        });
       })
       .finally(() => {
         refreshing = undefined;
@@ -219,7 +244,7 @@ async function fetchOnce(path, options, retry, current) {
       return await api(path, options, false);
     } catch (error) {
       if (signal?.aborted) throw error;
-      logout();
+      clearSession();
       throw new ApiError('Your session expired. Please sign in again.', {
         status: 401,
         code: 'AUTH_EXPIRED',

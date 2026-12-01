@@ -35,10 +35,10 @@ export class RateLimitMiddleware implements NestMiddleware {
     }
 
     const windowSeconds = this.numberSetting('RATE_LIMIT_WINDOW_SECONDS', 60);
-    const authPath =
-      path.endsWith('/auth/send-otp') ||
-      path.endsWith('/auth/verify-otp') ||
-      path.endsWith('/auth/refresh');
+    const authPath = path.startsWith('/api/auth/');
+    const mutatingPath = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(
+      req.method.toUpperCase(),
+    );
     const expensivePath = this.isExpensiveRoute(req.method, path);
     const tier = authPath ? 'auth' : expensivePath ? 'expensive' : 'api';
     const max = authPath
@@ -71,10 +71,12 @@ export class RateLimitMiddleware implements NestMiddleware {
       }
     } catch {
       this.logger.warn('Rate limiter unavailable');
-      if (authPath) {
+      if (authPath || mutatingPath) {
         res.status(503).json({
           statusCode: 503,
-          message: 'Authentication is temporarily unavailable.',
+          message: authPath
+            ? 'Authentication is temporarily unavailable.'
+            : 'This request is temporarily unavailable.',
         });
         return;
       }

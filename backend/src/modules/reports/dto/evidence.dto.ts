@@ -3,9 +3,15 @@ import {
   IsNotEmpty,
   IsOptional,
   IsString,
+  Matches,
   MaxLength,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+
+export const EVIDENCE_MAX_BYTES = 5 * 1024 * 1024;
+export const EVIDENCE_MAX_BASE64_LENGTH = Math.ceil(
+  (EVIDENCE_MAX_BYTES * 4) / 3,
+);
 
 export const EVIDENCE_MIME_TYPES = [
   'image/jpeg',
@@ -33,6 +39,10 @@ export class UploadEvidenceDto {
   @ApiProperty({ description: 'Base64-encoded file contents' })
   @IsString()
   @IsNotEmpty()
+  @MaxLength(EVIDENCE_MAX_BASE64_LENGTH)
+  @Matches(/^(?:data:[^;,]+;base64,)?[A-Za-z0-9+/]*={0,2}$/, {
+    message: 'Evidence data must be base64',
+  })
   data: string;
 }
 

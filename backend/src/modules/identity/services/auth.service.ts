@@ -8,6 +8,7 @@ import {
 import { UserRepository } from '../repositories/user.repository.js';
 import { OtpService } from './otp.service.js';
 import { JwtTokenService } from './jwt.service.js';
+import { RefreshTokenService } from './refresh-token.service.js';
 import { User } from '../entities/user.entity.js';
 import { UserRole, AccountStatus } from '../interfaces/identity.interface.js';
 import type { LoginResponseDto } from '../interfaces/identity.interface.js';
@@ -17,9 +18,14 @@ import {
   CompleteProfileDto,
   UpdateProfileDto,
   RefreshTokenDto,
+  LogoutDto,
 } from '../dto/auth.dto.js';
 import { normalizePhone } from '../utils/phone.js';
 import { AuditService } from '../../audit/audit.service.js';
+
+const GENERIC_OTP_SEND_MESSAGE =
+  'If this number is eligible, a verification code was sent.';
+const GENERIC_OTP_VERIFY_MESSAGE = 'Invalid phone number or verification code.';
 
 @Injectable()
 export class AuthService {
@@ -28,6 +34,7 @@ export class AuthService {
     private readonly otpService: OtpService,
     private readonly jwtTokenService: JwtTokenService,
     private readonly audit: AuditService,
+    private readonly refreshTokens: RefreshTokenService,
   ) {}
 
   async sendOtp(
@@ -36,18 +43,16 @@ export class AuthService {
     const phone = normalizePhone(sendOtpDto.phone);
     const existingUser = await this.userRepository.findByPhone(phone);
 
-    if (
+    const inactive =
       existingUser &&
       [
         AccountStatus.BANNED,
         AccountStatus.SUSPENDED,
         AccountStatus.DEACTIVATED,
-      ].includes(existingUser.accountStatus)
-    ) {
-      throw new UnauthorizedException('Account is inactive');
-    }
+      ].includes(existingUser.accountStatus);
 
-    return this.otpService.sendOtp(phone);
+    if (!inactive) await this.otpService.sendOtp(phone);
+    return { success: true, message: GENERIC_OTP_SEND_MESSAGE };
   }
 
   async verifyOtpAndLogin(
@@ -60,7 +65,7 @@ export class AuthService {
     );
 
     if (!verification.success) {
-      throw new UnauthorizedException(verification.message);
+      throw new UnauthorizedException(GENERIC_OTP_VERIFY_MESSAGE);
     }
 
     let user = await this.userRepository.findByPhone(phone);
@@ -79,7 +84,7 @@ export class AuthService {
         AccountStatus.DEACTIVATED,
       ].includes(user.accountStatus)
     ) {
-      throw new UnauthorizedException('Account is inactive');
+      throw new UnauthorizedException(GENERIC_OTP_VERIFY_MESSAGE);
     } else if (user.accountStatus === AccountStatus.PENDING_VERIFICATION) {
       user.accountStatus = AccountStatus.ACTIVE;
       await this.userRepository.update(user.id, {
@@ -91,6 +96,15 @@ export class AuthService {
 
     const accessToken = this.jwtTokenService.generateAccessToken(user);
     const refreshToken = this.jwtTokenService.generateRefreshToken(user);
+    const refreshPayload = this.jwtTokenService.decodeToken(refreshToken);
+    if (!refreshPayload?.jti) {
+      throw new UnauthorizedException('Unable to start session');
+    }
+    await this.refreshTokens.issue(
+      user.id,
+      refreshPayload.jti,
+      this.refreshTokens.ttlSeconds(refreshPayload),
+    );
 
     return {
       accessToken,
@@ -151,24 +165,66 @@ export class AuthService {
 
   async refreshToken(
     refreshTokenDto: RefreshTokenDto,
-  ): Promise<{ accessToken: string }> {
-    let userId: string;
+  ): Promise<{ accessToken: string; refreshToken: string }> {
+    let payload;
     try {
-      const payload = this.jwtTokenService.verifyRefreshToken(
+      payload = this.jwtTokenService.verifyRefreshToken(
         refreshTokenDto.refreshToken,
       );
-      userId = payload.sub;
     } catch {
       throw new UnauthorizedException('Invalid refresh token');
     }
+    if (!payload?.jti) {
+      throw new UnauthorizedException('Invalid refresh token');
+    }
 
-    const user = await this.userRepository.findById(userId);
+    const user = await this.userRepository.findById(payload.sub);
     if (!user || user.accountStatus !== AccountStatus.ACTIVE) {
       throw new UnauthorizedException('Invalid refresh token');
     }
 
+    const refreshToken = this.jwtTokenService.generateRefreshToken(user);
+    const refreshPayload = this.jwtTokenService.decodeToken(refreshToken);
+    if (!refreshPayload?.jti) {
+      throw new UnauthorizedException('Invalid refresh token');
+    }
+
+    let rotated = false;
+    try {
+      rotated = await this.refreshTokens.rotate(
+        user.id,
+        payload.jti,
+        refreshPayload.jti,
+        this.refreshTokens.ttlSeconds(refreshPayload),
+      );
+    } catch {
+      rotated = false;
+    }
+    if (!rotated) {
+      throw new UnauthorizedException('Invalid refresh token');
+    }
+
     const accessToken = this.jwtTokenService.generateAccessToken(user);
-    return { accessToken };
+    return { accessToken, refreshToken };
+  }
+
+  async logout(userId: string, dto: LogoutDto = {}) {
+    if (dto.allSessions === true || !dto.refreshToken) {
+      await this.refreshTokens.revokeAll(userId);
+      return { success: true, message: 'Logged out successfully' };
+    }
+
+    try {
+      const payload = this.jwtTokenService.verifyRefreshToken(dto.refreshToken);
+      if (payload.sub !== userId || !payload.jti) {
+        await this.refreshTokens.revokeAll(userId);
+      } else {
+        await this.refreshTokens.revoke(userId, payload.jti);
+      }
+    } catch {
+      await this.refreshTokens.revokeAll(userId);
+    }
+    return { success: true, message: 'Logged out successfully' };
   }
 
   async getProfile(userId: string) {
@@ -294,6 +350,7 @@ export class AuthService {
     };
 
     const updated = await this.userRepository.update(user.id, user);
+    await this.refreshTokens.revokeAll(userId);
     await this.audit.record({
       actorId,
       action: 'identity.suspend',
@@ -322,6 +379,7 @@ export class AuthService {
     };
 
     const updated = await this.userRepository.update(user.id, user);
+    await this.refreshTokens.revokeAll(userId);
     await this.audit.record({
       actorId,
       action: 'identity.ban',
@@ -357,7 +415,9 @@ export class AuthService {
     }
 
     user.accountStatus = AccountStatus.DEACTIVATED;
-    return this.userRepository.update(user.id, user);
+    const updated = await this.userRepository.update(user.id, user);
+    await this.refreshTokens.revokeAll(userId);
+    return updated;
   }
 
   async validateUser(userId: string): Promise<User | null> {

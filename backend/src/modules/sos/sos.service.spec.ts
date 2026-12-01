@@ -142,13 +142,13 @@ describe('SosService', () => {
     expect((result.location as any).coordinates).toEqual([3.38, 6.52]);
   });
 
-  it('sends an emergency SMS to consenting nearby recipients with a phone', async () => {
+  it('sends an emergency SMS only to recipients with explicit SMS consent', async () => {
     dispatch.isEnabled.mockReturnValue(true);
     userRepo.find.mockResolvedValue([
       {
         id: 'user-2',
         phone: '+2348012345678',
-        privacySettings: { showPhone: true },
+        privacySettings: { emergencySms: true },
         locationPreference: { permissionState: 'granted' },
       },
     ]);
@@ -163,7 +163,7 @@ describe('SosService', () => {
 
     expect(userRepo.find).toHaveBeenCalledWith({
       where: { id: expect.anything() },
-      relations: ['locationPreference'],
+      relations: { locationPreference: true },
     });
     expect(dispatch.sendSms).toHaveBeenCalledTimes(1);
     const [phone, message, metadata] = dispatch.sendSms.mock.calls[0] as [
@@ -185,6 +185,27 @@ describe('SosService', () => {
         targetId: 'sos-1',
       }),
     );
+  });
+
+  it('does not treat showPhone consent as emergency SMS consent', async () => {
+    dispatch.isEnabled.mockReturnValue(true);
+    userRepo.find.mockResolvedValue([
+      {
+        id: 'user-2',
+        phone: '+2348012345678',
+        privacySettings: { showPhone: true, shareLocation: true },
+        locationPreference: { permissionState: 'granted' },
+      },
+    ]);
+
+    await service.create('user-1', {
+      incidentType: 'medical',
+      latitude: 6.52442,
+      longitude: 3.37921,
+    });
+
+    expect(dispatch.sendSms).not.toHaveBeenCalled();
+    expect(audit.record).not.toHaveBeenCalled();
   });
 
   it('does not dispatch SMS when the driver is off', async () => {

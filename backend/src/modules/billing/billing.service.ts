@@ -430,7 +430,7 @@ export class BillingService {
   private async findOrFail(id: string) {
     const subscription = await this.subscriptionRepo.findOne({
       where: { id },
-      relations: ['organisationOrCommunity'],
+      relations: { organisationOrCommunity: true },
     });
     if (!subscription) throw new NotFoundException('Subscription not found');
     return subscription;

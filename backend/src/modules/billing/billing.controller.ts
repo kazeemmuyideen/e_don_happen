@@ -6,6 +6,7 @@ import {
   Post,
   Put,
   UseGuards,
+  ParseUUIDPipe,
 } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import {
@@ -43,7 +44,7 @@ export class BillingController {
   @Get('community/:communityId')
   @ApiOperation({ summary: 'List subscriptions for a community' })
   listByCommunity(
-    @Param('communityId') communityId: string,
+    @Param('communityId', ParseUUIDPipe) communityId: string,
     @CurrentUserId() userId: string,
   ) {
     return this.billingService.listByCommunity(userId, communityId);
@@ -51,14 +52,14 @@ export class BillingController {
 
   @Get(':id')
   @ApiOperation({ summary: 'Get a subscription' })
-  get(@Param('id') id: string, @CurrentUserId() userId: string) {
+  get(@Param('id', ParseUUIDPipe) id: string, @CurrentUserId() userId: string) {
     return this.billingService.get(userId, id);
   }
 
   @Put(':id')
   @ApiOperation({ summary: 'Update plan or status' })
   update(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @CurrentUserId() userId: string,
     @Body() dto: UpdateBillingSubscriptionDto,
   ) {
@@ -67,7 +68,7 @@ export class BillingController {
 
   @Put(':id/cancel')
   @ApiOperation({ summary: 'Cancel a subscription' })
-  cancel(@Param('id') id: string, @CurrentUserId() userId: string) {
+  cancel(@Param('id', ParseUUIDPipe) id: string, @CurrentUserId() userId: string) {
     return this.billingService.cancel(userId, id);
   }
 }

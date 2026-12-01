@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import { User } from '../entities/user.entity.js';
@@ -32,6 +33,7 @@ export class JwtTokenService {
       phone: user.phone,
       role: user.role as any,
       communityId: user.communityId,
+      jti: randomUUID(),
     };
 
     return this.jwtService.sign(payload, {

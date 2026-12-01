@@ -145,6 +145,34 @@ describe('EvidenceService', () => {
     expect(scanner.scan).not.toHaveBeenCalled();
   });
 
+  it('rejects oversized base64 payloads before decoding them', async () => {
+    const decode = vi.spyOn(Buffer, 'from');
+    try {
+      await expect(
+        service.upload('user-1', 'report-1', {
+          fileName: 'big.png',
+          mimeType: 'image/png',
+          data: '!'.repeat(4000),
+        }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(decode).not.toHaveBeenCalled();
+      expect(scanner.scan).not.toHaveBeenCalled();
+    } finally {
+      decode.mockRestore();
+    }
+  });
+
+  it('rejects base64 payloads that exceed the decoded byte cap', async () => {
+    await expect(
+      service.upload('user-1', 'report-1', {
+        fileName: 'big.png',
+        mimeType: 'image/png',
+        data: Buffer.alloc(2048).toString('base64'),
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(scanner.scan).not.toHaveBeenCalled();
+  });
+
   it('rejects contents that do not match the declared type', async () => {
     await expect(
       service.upload('user-1', 'report-1', {

@@ -2,13 +2,23 @@ import {
   Controller,
   Get,
   Inject,
+  Req,
   ServiceUnavailableException,
+  UnauthorizedException,
+  UseGuards,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { AuthGuard } from '@nestjs/passport';
+import { timingSafeEqual } from 'node:crypto';
 import { DataSource } from 'typeorm';
 import type { Redis } from 'ioredis';
+import type { Request } from 'express';
 import { AppService } from './app.service.js';
 import { getMetricsSnapshot } from './common/request-metrics.middleware.js';
 import { REDIS_CLIENT } from './redis/redis.module.js';
+import { RolesGuard } from './modules/identity/guards/roles.guard.js';
+import { Roles } from './modules/identity/decorators/roles.decorator.js';
+import { UserRole } from './modules/identity/interfaces/identity.interface.js';
 
 @Controller()
 export class AppController {
@@ -16,6 +26,7 @@ export class AppController {
     private readonly appService: AppService,
     private readonly db: DataSource,
     @Inject(REDIS_CLIENT) private readonly redis: Redis,
+    private readonly config: ConfigService,
   ) {}
 
   @Get()
@@ -43,12 +54,15 @@ export class AppController {
   }
 
   @Get('metrics')
+  @UseGuards(AuthGuard('jwt'), RolesGuard)
+  @Roles(UserRole.COMMUNITY_ADMIN, UserRole.SUPER_ADMIN)
   metrics() {
     return getMetricsSnapshot();
   }
 
   @Get('ready')
-  async ready() {
+  async ready(@Req() req: Request) {
+    this.assertOperationsToken(req);
     let database = 'up';
     let redis = 'up';
     try {
@@ -76,5 +90,23 @@ export class AppController {
       uptimeSeconds: Math.round(process.uptime()),
       timestamp: new Date().toISOString(),
     };
+  }
+
+  private assertOperationsToken(req: Request) {
+    const expected = this.config.get<string>('operationsToken');
+    if (!expected) return;
+
+    const provided =
+      req.headers['x-operations-token'] ??
+      req.headers.authorization?.replace(/^Bearer\s+/i, '');
+    const received = Array.isArray(provided) ? provided[0] : provided;
+    const actual = Buffer.from(received ?? '');
+    const secret = Buffer.from(expected);
+    if (
+      actual.length !== secret.length ||
+      !timingSafeEqual(actual, secret)
+    ) {
+      throw new UnauthorizedException('Invalid operations token');
+    }
   }
 }

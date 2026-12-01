@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useState } from 'react';
 import { Link, Route, Routes, useLocation } from 'react-router-dom';
 import Navbar from './components/Navbar.jsx';
 import Footer from './components/Footer.jsx';
+import InstallPrompt from './components/InstallPrompt.jsx';
 
 const Landing = lazy(() => import('./pages/Landing.jsx'));
 const Register = lazy(() => import('./pages/Register.jsx'));
@@ -96,6 +97,7 @@ export default function App() {
         </Suspense>
       </main>
       <Footer />
+      <InstallPrompt />
       {updateAvailable && (
         <div
           role="status"

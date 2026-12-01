@@ -91,7 +91,7 @@ export class AnalyticsService {
     if (query.source) where.source = query.source;
     const [items, total] = await this.auditRepo.findAndCount({
       where,
-      relations: ['actor'],
+      relations: { actor: true },
       order: { timestamp: 'DESC' },
       take: query.limit ?? 20,
       skip: query.offset ?? 0,

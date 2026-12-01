@@ -64,7 +64,7 @@ export class IncidentsService {
     if (query.status) where.status = query.status;
     const [items, total] = await this.incidentRepo.findAndCount({
       where,
-      relations: ['reportLinks'],
+      relations: { reportLinks: true },
       order: { lastUpdatedAt: 'DESC' },
       take: query.limit ?? 20,
       skip: query.offset ?? 0,
@@ -78,7 +78,7 @@ export class IncidentsService {
   async get(id: string) {
     const incident = await this.incidentRepo.findOne({
       where: { id },
-      relations: ['reportLinks'],
+      relations: { reportLinks: true },
     });
     if (!incident) throw new NotFoundException('Incident not found');
     return this.present(incident);

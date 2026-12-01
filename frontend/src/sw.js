@@ -27,6 +27,10 @@ self.addEventListener('sync', (event) => {
 
 cleanupOutdatedCaches();
 precacheAndRoute(self.__WB_MANIFEST);
+registerRoute(
+  ({ url }) => url.pathname === '/api' || url.pathname.startsWith('/api/'),
+  ({ request }) => fetch(request),
+);
 // Cache the application shell only. Authenticated API responses stay network-only.
 registerRoute(
   new NavigationRoute(createHandlerBoundToURL('/index.html'), {

@@ -142,7 +142,7 @@ export class SosService {
       const users =
         (await this.userRepo.find({
           where: { id: In(recipientIds) },
-          relations: ['locationPreference'],
+          relations: { locationPreference: true },
         })) ?? [];
       const message = this.buildEmergencyMessage(dto);
 
@@ -198,11 +198,10 @@ export class SosService {
 
   private hasEmergencySmsConsent(user: User): boolean {
     const settings = user.privacySettings ?? {};
-    if (settings.emergencySms === false || settings.shareLocation === false)
+    if (settings.emergencySms !== true || settings.shareLocation === false)
       return false;
     if (user.locationPreference?.permissionState === 'denied') return false;
-    if (settings.emergencySms === true) return true;
-    return settings.showPhone === true;
+    return true;
   }
 
   private buildEmergencyMessage(dto: CreateSosDto): string {
@@ -261,7 +260,7 @@ export class SosService {
   async get(userId: string, id: string) {
     const sos = await this.sosRepo.findOne({
       where: { id },
-      relations: ['requester', 'recipients', 'recipients.recipient'],
+      relations: { requester: true, recipients: { recipient: true } },
     });
     if (!sos) throw new NotFoundException('SOS request not found');
     const isRecipient = sos.recipients?.some(
@@ -280,7 +279,7 @@ export class SosService {
   async listMine(userId: string) {
     const requests = await this.sosRepo.find({
       where: { requesterId: userId },
-      relations: ['requester'],
+      relations: { requester: true },
       order: { createdAt: 'DESC' },
       take: 100,
     });
@@ -290,7 +289,7 @@ export class SosService {
   async listAssigned(userId: string) {
     const recipients = await this.recipientRepo.find({
       where: { recipientId: userId },
-      relations: ['sosRequest', 'sosRequest.requester'],
+      relations: { sosRequest: { requester: true } },
       order: { createdAt: 'DESC' },
       take: 100,
     });

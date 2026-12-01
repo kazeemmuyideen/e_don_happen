@@ -204,7 +204,7 @@ describe('ModerationService', () => {
       expect(result[0].reporterDisplayName).toBe('Ada');
       expect(reportRepo.find).toHaveBeenCalledWith(
         expect.objectContaining({
-          relations: ['reporter'],
+          relations: { reporter: true },
           take: 50,
           skip: 0,
         }),

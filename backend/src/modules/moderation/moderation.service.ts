@@ -209,7 +209,7 @@ export class ModerationService {
         { state: ReportState.DISPUTED },
         { state: ReportState.CORROBORATED },
       ],
-      relations: ['reporter'],
+      relations: { reporter: true },
       order: { submittedAt: 'DESC' },
       take: Math.min(100, Math.max(1, limit)),
       skip: Math.max(0, offset),

@@ -19,6 +19,7 @@ import {
   NotFoundException,
   DefaultValuePipe,
   ParseIntPipe,
+  ParseUUIDPipe,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -53,7 +54,7 @@ export class NotificationsController {
 
   @Put('inbox/:id/read')
   @Roles(...Object.values(UserRole))
-  async read(@Param('id') id: string, @CurrentUserId() userId: string) {
+  async read(@Param('id', ParseUUIDPipe) id: string, @CurrentUserId() userId: string) {
     const delivery = await this.notificationsService.getDelivery(id);
     if (!delivery) throw new NotFoundException('Notification not found');
     if (delivery.recipientId !== userId)
@@ -144,7 +145,7 @@ export class NotificationsController {
   @ApiResponse({ status: 200, type: NotificationDelivery })
   @ApiResponse({ status: 404, description: 'Delivery not found' })
   async getDelivery(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
   ): Promise<NotificationDelivery | null> {
     return this.notificationsService.getDelivery(id);
   }
@@ -160,7 +161,7 @@ export class NotificationsController {
   @ApiOperation({ summary: 'Get all deliveries for an incident' })
   @ApiResponse({ status: 200, type: [NotificationDelivery] })
   async getDeliveriesByIncident(
-    @Param('incidentId') incidentId: string,
+    @Param('incidentId', ParseUUIDPipe) incidentId: string,
   ): Promise<NotificationDelivery[]> {
     return this.notificationsService.getDeliveriesByIncident(incidentId);
   }
@@ -180,7 +181,7 @@ export class NotificationsController {
   @ApiOperation({ summary: 'Mark delivery as sent' })
   @ApiResponse({ status: 200, type: NotificationDelivery })
   async markSent(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body() body: ProviderResponseDto,
   ) {
     return this.notificationsService.markDeliverySent(
@@ -193,7 +194,7 @@ export class NotificationsController {
   @ApiOperation({ summary: 'Mark delivery as delivered' })
   @ApiResponse({ status: 200, type: NotificationDelivery })
   async markDelivered(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body() body: ProviderResponseDto,
   ) {
     return this.notificationsService.markDeliveryDelivered(
@@ -206,7 +207,7 @@ export class NotificationsController {
   @ApiOperation({ summary: 'Mark delivery as failed' })
   @ApiResponse({ status: 200, type: NotificationDelivery })
   async markFailed(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body() body: MarkDeliveryFailedDto,
   ) {
     return this.notificationsService.markDeliveryFailed(
@@ -219,7 +220,7 @@ export class NotificationsController {
   @Put('deliveries/:id/acknowledged')
   @ApiOperation({ summary: 'Mark delivery as acknowledged by user' })
   @ApiResponse({ status: 200, type: NotificationDelivery })
-  async markAcknowledged(@Param('id') id: string) {
+  async markAcknowledged(@Param('id', ParseUUIDPipe) id: string) {
     return this.notificationsService.markDeliveryAcknowledged(id);
   }
 

@@ -61,7 +61,7 @@ export class CommunityService {
   async list() {
     const communities = await this.communityRepo.find({
       where: { status: 'active' },
-      relations: ['admin'],
+      relations: { admin: true },
       order: { createdAt: 'DESC' },
       take: 100,
     });
@@ -71,7 +71,7 @@ export class CommunityService {
   async get(id: string) {
     const community = await this.communityRepo.findOne({
       where: { id },
-      relations: ['admin', 'responders', 'responders.user'],
+      relations: { admin: true, responders: { user: true } },
     });
     if (!community) throw new NotFoundException('Community not found');
     return {
