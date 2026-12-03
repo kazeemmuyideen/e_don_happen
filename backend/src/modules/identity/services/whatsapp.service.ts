@@ -80,6 +80,54 @@ export class WhatsAppService {
     }
   }
 
+  async sendText(phone: string, text: string) {
+    if (!this.isConfigured()) {
+      throw new ServiceUnavailableException(
+        'WhatsApp provider is not configured.',
+      );
+    }
+    const version = this.config.get<string>('WHATSAPP_API_VERSION') || 'v21.0';
+    const phoneNumberId = this.config.get<string>('WHATSAPP_PHONE_NUMBER_ID');
+    const to = phone.replace(/\D/g, '');
+    const body = {
+      messaging_product: 'whatsapp',
+      to,
+      type: 'text',
+      text: {
+        preview_url: false,
+        body: text,
+      },
+    };
+    let response: Response;
+    try {
+      response = await fetch(
+        `https://graph.facebook.com/${version}/${phoneNumberId}/messages`,
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${this.config.get<string>('WHATSAPP_ACCESS_TOKEN')}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(body),
+          signal: AbortSignal.timeout(10_000),
+        },
+      );
+    } catch {
+      this.logger.warn('WhatsApp text send failed before a response was received');
+      throw new ServiceUnavailableException(
+        'WhatsApp provider is unavailable.',
+      );
+    }
+    if (!response.ok) {
+      this.logger.warn(
+        `WhatsApp text send rejected with status ${response.status}`,
+      );
+      throw new ServiceUnavailableException(
+        'WhatsApp provider rejected the request.',
+      );
+    }
+  }
+
   verifySignature(rawBody: Buffer | undefined, signature: string | undefined) {
     const secret = this.config.get<string>('WHATSAPP_APP_SECRET');
     if (!secret) {

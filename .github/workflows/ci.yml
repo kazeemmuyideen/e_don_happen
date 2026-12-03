@@ -76,3 +76,18 @@ jobs:
       - name: Stop demo dependencies
         if: always()
         run: docker compose -p signal-demo-ci down -v
+
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate production compose
+        run: docker compose --env-file deploy/.env.production.example -f docker-compose.prod.yml config > /dev/null
+
+      - name: Build backend image
+        run: docker build -f backend/Dockerfile -t neighbourhood-signal-backend:ci .
+
+      - name: Build frontend image
+        run: docker build -f frontend/Dockerfile -t neighbourhood-signal-frontend:ci .

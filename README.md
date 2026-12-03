@@ -6,7 +6,7 @@ A postcode-first community incident reporting application for Nigeria. Residents
 
 The integrated application is a functional development prototype, not a production release. The behavior and configuration sections here and in the development guide describe the current working tree. The guide's source-symbol appendix still links to [historical snapshot `09db39d`](https://github.com/johdanike/group_9b/tree/09db39de1b8b761a369135badbb0802e9f730f99) on `demo/pitch-integration`; those links are archival, not a description of current code. This documentation can be merged independently; its presence on `main` does not imply that the integrated runtime has been merged there.
 
-Implemented: WhatsApp or SMS OTP with backend-canonical phone normalization, JWT sessions with rotated/revocable refresh tokens and server-side logout, postcode-first reporting with NIPOST lookup/autocomplete/reverse-geocoding and area-level public display, persistent geospatial reports, independent community votes, moderator review and appeals, contributor history badges, category/radius subscriptions with per-category preferences and saved postcode places, inbox notifications, scanned image evidence with local/S3 storage, communities and responders, SOS fan-out with acknowledgement and in-app escalation, explicit emergency-SMS consent, incident grouping/verification, subscription billing with payment capture, moderator analytics and queue filters, a health endpoint, fail-closed production startup validation, security headers, request IDs, Redis-backed IP/user/device rate limiting, admin-only metrics, and an installable PWA with opt-in Web Push, install prompt, and offline/queue status. Console OTP, demo payments, passthrough scanning, and disabled external dispatch are development/test paths; production startup rejects the demo and insecure settings.
+Implemented: WhatsApp or SMS OTP with backend-canonical phone normalization, JWT sessions with rotated/revocable refresh tokens and server-side logout, postcode-first reporting with NIPOST lookup/autocomplete/reverse-geocoding and area-level public display, persistent geospatial reports, independent community votes, moderator review and appeals, contributor history badges, category/radius subscriptions with per-category preferences and saved postcode places, inbox notifications, scanned image evidence with local/S3 storage, communities and responders, SOS fan-out with acknowledgement and in-app escalation, explicit emergency-SMS consent, incident grouping/verification, subscription billing with payment capture, moderator analytics and queue filters, account data export and anonymizing deletion, automatic stale-report sweeps, WhatsApp HELP/STATUS/STOP/START/LANG commands, a health/readiness endpoint, fail-closed production startup validation, structured redacted request/error logs, security headers, request IDs, Redis-backed IP/user/device/OTP rate limiting, admin-only metrics, production container definitions, and an installable PWA with opt-in Web Push, install prompt, and offline/queue status. Console OTP, demo payments, passthrough scanning, and disabled external dispatch are development/test paths; production startup rejects the demo and insecure settings.
 
 ## Technology
 
@@ -17,7 +17,7 @@ Implemented: WhatsApp or SMS OTP with backend-canonical phone normalization, JWT
 | Persistence | PostgreSQL 15 with PostGIS, TypeORM |
 | Infrastructure | Redis 7, Docker Compose, optional Cloudflare temporary tunnel |
 | PWA | vite-plugin-pwa, Workbox, service worker, encrypted Web Push/VAPID |
-| Validation | Vitest, Node.js HTTP integration tests, Oxlint, TypeScript typecheck, npm audit, TypeORM migration verification |
+| Validation | Vitest (backend and frontend), Node.js HTTP integration tests, Oxlint, TypeScript typecheck, npm audit, TypeORM migration verification |
 
 ## Getting started
 
@@ -47,7 +47,8 @@ OTP delivery uses `OTP_DELIVERY_DRIVER` (falling back to `WHATSAPP_DRIVER`): `wh
 | --- | --- |
 | `npm run dev` | Start backend and frontend development processes |
 | `npm run build` | Compile backend and build the PWA |
-| `npm test` | Run backend unit tests |
+| `npm test` | Run backend and frontend unit tests |
+| `npm run test:frontend` | Run frontend unit tests |
 | `npm run test:e2e` | Run HTTP integration tests using its own API process and the configured demo database |
 | `npm run health` | Probe `GET /api/health` (override with `HEALTH_URL`) and exit non-zero when unhealthy |
 | `npm run lint --workspace backend` | Run type-aware backend linting |
@@ -65,12 +66,24 @@ Install `cloudflared` or set `CLOUDFLARED_PATH` to its executable, then run `npm
 
 Enable notifications through the application's explicit permission button. On supported iPhones/iPads, install through Safari's Add to Home Screen and launch the installed app before enabling push. The PWA caches its shell, not report data or offline writes. Provider acceptance does not prove notification display.
 
+## Production containers
+
+`backend/Dockerfile` and `frontend/Dockerfile` build the production API and Nginx-hosted PWA images from the repository root. `docker-compose.prod.yml` defines PostgreSQL/PostGIS, Redis, a one-shot migration service, the backend, and the frontend. Nginx proxies `/api` to the backend; only port 80 is published.
+
+Copy `deploy/.env.production.example` to `deploy/.env.production`, replace every placeholder secret, then start the stack. The local `docker-compose.yml` remains a dependencies-only development file.
+
+```sh
+cp deploy/.env.production.example deploy/.env.production
+docker compose --env-file deploy/.env.production -f docker-compose.prod.yml up -d --build
+```
+
 ## Repository layout
 
 ```text
 backend/src/       Nest modules, entities, DTOs, guards, services, seed
 frontend/src/      Pages, shared components, API/session/push helpers, service worker
 frontend/public/   Icons and static assets
+deploy/            Production environment template
 scripts/           Development launcher, integration suite, static/API proxy, tunnel
 init-scripts/      Fresh-database PostGIS initialization
 docs/              Development and implementation reference
@@ -78,7 +91,7 @@ docs/              Development and implementation reference
 
 ## Development and deployment
 
-Read [the development guide](docs/DEVELOPMENT.md) for setup, architecture, current configuration, API routes, data models, workflows, tests, troubleshooting, and production prerequisites; its source-symbol appendix is a pinned historical snapshot. CI runs build, lint, backend typecheck, unit and e2e tests, a production-dependency audit, and migration verification against a fresh database.
+Read [the development guide](docs/DEVELOPMENT.md) for setup, architecture, current configuration, API routes, data models, workflows, tests, troubleshooting, and production prerequisites; its source-symbol appendix is a pinned historical snapshot. CI runs build, lint, backend typecheck, backend and frontend unit tests, e2e tests, a production-dependency audit, migration verification against a fresh database, production compose validation, and both container image builds.
 
 Keep changes focused and reviewable. Run the checks relevant to a change, document API/configuration changes, and submit a pull request. Never commit `.env`, backend `.local` data, private notes, VAPID private keys, access tokens, or real personal data. Use synthetic fixtures when testing.
 

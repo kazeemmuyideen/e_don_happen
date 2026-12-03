@@ -4,17 +4,24 @@ import {
   Get,
   HttpCode,
   HttpStatus,
+  Logger,
   Post,
   Query,
   Req,
 } from '@nestjs/common';
 import { ApiExcludeController } from '@nestjs/swagger';
+import { WhatsAppCommandService } from '../services/whatsapp-command.service.js';
 import { WhatsAppService } from '../services/whatsapp.service.js';
 
 @ApiExcludeController()
 @Controller('webhooks/whatsapp')
 export class WhatsAppWebhookController {
-  constructor(private readonly whatsapp: WhatsAppService) {}
+  private readonly logger = new Logger(WhatsAppWebhookController.name);
+
+  constructor(
+    private readonly whatsapp: WhatsAppService,
+    private readonly commands: WhatsAppCommandService,
+  ) {}
 
   @Get()
   verify(
@@ -28,7 +35,7 @@ export class WhatsAppWebhookController {
 
   @Post()
   @HttpCode(HttpStatus.OK)
-  receive(@Req() req: any, @Body() body: any) {
+  async receive(@Req() req: any, @Body() body: any) {
     this.whatsapp.verifySignature(req.rawBody, req.headers['x-hub-signature-256']);
     const statuses =
       body?.entry?.flatMap((entry: any) =>
@@ -42,6 +49,19 @@ export class WhatsAppWebhookController {
           change?.value?.messages ? change.value.messages : [],
         ),
       ) || [];
-    return { received: true, statuses: statuses.length, messages: messages.length };
+
+    let commands = { handled: 0, replied: 0, ignored: 0, failed: 0 };
+    try {
+      commands = await this.commands.handleInboundMessages(messages);
+    } catch {
+      this.logger.warn({ event: 'whatsapp.command.failed' });
+    }
+
+    return {
+      received: true,
+      statuses: statuses.length,
+      messages: messages.length,
+      commands,
+    };
   }
 }

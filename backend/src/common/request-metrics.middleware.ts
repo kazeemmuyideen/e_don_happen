@@ -19,7 +19,7 @@ const state: MetricsState = {
   durations: [],
 };
 
-function normalizePath(req: any): string {
+export function normalizePath(req: any): string {
   const route = req?.route?.path;
   if (typeof route === 'string')
     return `${req.baseUrl || ''}${route}`.replace(/\/+/g, '/');

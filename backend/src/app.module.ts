@@ -1,4 +1,5 @@
 import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
+import { APP_FILTER } from '@nestjs/core';
 import { ConfigModule } from '@nestjs/config';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
@@ -16,6 +17,7 @@ import { PostcodeModule } from './modules/postcode/postcode.module.js';
 import { RedisModule } from './redis/redis.module.js';
 import { AuditModule } from './modules/audit/audit.module.js';
 import { RateLimitMiddleware } from './common/rate-limit.middleware.js';
+import { HttpExceptionFilter } from './common/http-exception.filter.js';
 import appConfig from './config/app.config.js';
 
 @Module({
@@ -40,7 +42,11 @@ import appConfig from './config/app.config.js';
     PostcodeModule,
   ],
   controllers: [AppController],
-  providers: [AppService, RateLimitMiddleware],
+  providers: [
+    AppService,
+    RateLimitMiddleware,
+    { provide: APP_FILTER, useClass: HttpExceptionFilter },
+  ],
 })
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {

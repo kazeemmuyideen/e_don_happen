@@ -36,6 +36,10 @@ report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
 .env.production.local
 .env.local
 
+# Deployment environment files (keep the example, never commit real secrets)
+deploy/.env*
+!deploy/.env.production.example
+
 # Temporary runtime data
 .temp
 .tmp

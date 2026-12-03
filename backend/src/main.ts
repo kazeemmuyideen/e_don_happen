@@ -1,5 +1,6 @@
 import { NestFactory } from '@nestjs/core';
 import { ValidationPipe } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { json, urlencoded } from 'express';
@@ -7,6 +8,7 @@ import { AppModule } from './app.module.js';
 import { requestContext } from './common/request-context.middleware.js';
 import { securityHeaders } from './common/security-headers.middleware.js';
 import { requestMetrics } from './common/request-metrics.middleware.js';
+import { requestLogging } from './common/request-logging.middleware.js';
 import {
   parseProxyTrust,
   validateProductionEnvironment,
@@ -19,8 +21,15 @@ async function bootstrap() {
   });
   app.disable('x-powered-by');
   app.set('trust proxy', parseProxyTrust(process.env.TRUST_PROXY));
+  const config = app.get(ConfigService);
   app.use(requestContext);
   app.use(requestMetrics);
+  app.use(
+    requestLogging({
+      enabled: config.get<boolean>('logging.requests') !== false,
+      slowRequestMs: config.get<number>('logging.slowRequestMs') ?? 1500,
+    }),
+  );
   app.use(securityHeaders);
   const bodyLimit = process.env.JSON_BODY_LIMIT || '8mb';
   app.use(

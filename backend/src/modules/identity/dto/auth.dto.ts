@@ -127,6 +127,25 @@ export class UserAccountActionDto extends UserTargetDto {
   reason?: string;
 }
 
+export class DeleteAccountDto {
+  @ApiProperty({
+    example: 'DELETE',
+    description: 'Must be exactly DELETE to confirm account deletion',
+  })
+  @IsString()
+  @IsNotEmpty()
+  @Matches(/^DELETE$/, {
+    message: 'confirmation must be exactly DELETE',
+  })
+  confirmation: string;
+
+  @ApiPropertyOptional({ maxLength: 500 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  reason?: string;
+}
+
 export class LoginResponseDto {
   @ApiProperty()
   accessToken: string;

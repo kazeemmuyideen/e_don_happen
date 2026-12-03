@@ -3,12 +3,15 @@ import {
   Post,
   Get,
   Put,
+  Delete,
   Body,
   UseGuards,
   Request,
   HttpCode,
   HttpStatus,
+  Res,
 } from '@nestjs/common';
+import type { Response } from 'express';
 import {
   ApiTags,
   ApiOperation,
@@ -31,6 +34,7 @@ import {
   AssignCommunityAdminWithCommunityDto,
   UserAccountActionDto,
   UserTargetDto,
+  DeleteAccountDto,
 } from '../dto/auth.dto.js';
 import { UserRole } from '../interfaces/identity.interface.js';
 
@@ -211,5 +215,35 @@ export class AuthController {
   @ApiResponse({ status: 200, description: 'Account deactivated' })
   async deactivateSelf(@Request() req: any) {
     return this.authService.deactivateUser(req.user.id);
+  }
+
+  @Get('account/export')
+  @UseGuards(AuthGuard('jwt'))
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Export the current user account data' })
+  @ApiResponse({ status: 200, description: 'Account data export' })
+  async exportAccount(
+    @Request() req: any,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const exported = await this.authService.exportAccount(req.user.id);
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="signal-account-export-${req.user.id}.json"`,
+    );
+    return exported;
+  }
+
+  @Delete('account')
+  @UseGuards(AuthGuard('jwt'))
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Permanently delete own account' })
+  @ApiResponse({ status: 200, description: 'Account deleted' })
+  @HttpCode(HttpStatus.OK)
+  async deleteAccount(
+    @Request() req: any,
+    @Body() dto: DeleteAccountDto,
+  ) {
+    return this.authService.deleteAccount(req.user.id, dto);
   }
 }

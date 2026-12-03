@@ -72,6 +72,7 @@ before(async () => {
     env: {
       ...process.env,
       PORT: '3100',
+      AUTH_RATE_LIMIT_MAX: '1000',
       DEMO_OTP_FILE: otpFile,
       WEB_PUSH_WORKER: 'false',
     },
@@ -974,6 +975,96 @@ test('community safety, SOS, evidence, incidents, billing and analytics', async 
     const response = await fetch(base + '/health');
     assert.equal(response.headers.get('x-content-type-options'), 'nosniff');
     assert.equal(response.headers.get('x-powered-by'), null);
+  });
+
+  await t.test('account export and deletion protect private data', async () => {
+    const account = await login();
+    await call('/auth/complete-profile', {
+      token: account.token,
+      method: 'PUT',
+      body: { displayName: 'Export test resident' },
+    });
+    const report = await call('/reports', {
+      token: account.token,
+      method: 'POST',
+      body: {
+        category: 'traffic',
+        description: 'Integration test: account export report.',
+        location,
+      },
+    });
+    assert.equal(report.status, 201);
+
+    const exported = await call('/auth/account/export', {
+      token: account.token,
+    });
+    assert.equal(
+      exported.status,
+      200,
+      JSON.stringify(exported.data) + '\n' + serverLog,
+    );
+    assert.equal(exported.data.profile.id, account.user.id);
+    assert.equal(exported.data.profile.phone, account.phone);
+    assert.ok(
+      exported.data.reports.some((item) => item.id === report.data.id),
+    );
+    assert.ok(Array.isArray(exported.data.pushDevices));
+    assert.ok(Array.isArray(exported.data.notifications));
+    assert.ok(!JSON.stringify(exported.data).includes('p256dh'));
+
+    const rejected = await call('/auth/account', {
+      token: account.token,
+      method: 'DELETE',
+      body: { confirmation: 'delete' },
+    });
+    assert.equal(rejected.status, 400);
+    assert.equal(
+      (await call('/auth/profile', { token: account.token })).status,
+      200,
+    );
+
+    const deleted = await call('/auth/account', {
+      token: account.token,
+      method: 'DELETE',
+      body: { confirmation: 'DELETE' },
+    });
+    assert.equal(
+      deleted.status,
+      200,
+      JSON.stringify(deleted.data) + '\n' + serverLog,
+    );
+    assert.equal(
+      (await call('/auth/profile', { token: account.token })).status,
+      401,
+    );
+
+    const rows = await db.query(
+      'SELECT phone, display_name, account_status FROM users WHERE id = $1',
+      [account.user.id],
+    );
+    assert.equal(rows.rowCount, 1);
+    assert.match(rows.rows[0].phone, /^deleted:[a-f0-9]{12}$/);
+    assert.equal(rows.rows[0].display_name, 'Deleted resident');
+    assert.equal(rows.rows[0].account_status, 'deactivated');
+
+    const publicReport = await call(`/reports/${report.data.id}`);
+    assert.equal(publicReport.status, 200);
+    assert.equal(publicReport.data.reporter.displayName, 'Deleted resident');
+
+    const resent = await call('/auth/send-otp', {
+      method: 'POST',
+      body: { phone: account.phone },
+    });
+    assert.equal(resent.status, 200);
+    const code = JSON.parse(await readFile(otpFile, 'utf8')).codes.find(
+      (item) => item.phone === account.phone,
+    ).code;
+    const relogin = await call('/auth/verify-otp', {
+      method: 'POST',
+      body: { phone: account.phone, otp: code },
+    });
+    assert.equal(relogin.status, 200);
+    users.push(relogin.data.user.id);
   });
 
   await t.test('health endpoint reports database connectivity', async () => {

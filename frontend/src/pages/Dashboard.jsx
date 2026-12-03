@@ -11,6 +11,7 @@ import AnalyticsPanel from '../components/AnalyticsPanel.jsx';
 import ConnectionStatus from '../components/ConnectionStatus.jsx';
 import ReportDetailPanel from '../components/ReportDetailPanel.jsx';
 import SavedPlaces from '../components/SavedPlaces.jsx';
+import AccountDataPanel from '../components/AccountDataPanel.jsx';
 import StatusBadge from '../components/StatusBadge.jsx';
 import { disablePush } from '../lib/push.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -1484,6 +1485,11 @@ export default function Dashboard() {
                     </p>
                   ))}
                 </div>
+                <AccountDataPanel
+                  onNotice={showNotice}
+                  onError={setActionError}
+                  onDeleted={() => navigate('/login', { replace: true })}
+                />
               </div>
             )}
           </div>

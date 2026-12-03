@@ -10,6 +10,7 @@ import { WhatsAppWebhookController } from './controllers/whatsapp-webhook.contro
 import { AuthService } from './services/auth.service.js';
 import { OtpService } from './services/otp.service.js';
 import { WhatsAppService } from './services/whatsapp.service.js';
+import { WhatsAppCommandService } from './services/whatsapp-command.service.js';
 import { SmsOtpService } from './services/sms-otp.service.js';
 import { JwtTokenService } from './services/jwt.service.js';
 import { RefreshTokenService } from './services/refresh-token.service.js';
@@ -36,6 +37,7 @@ import { getJwtSecret } from './utils/jwt-config.js';
     AuthService,
     OtpService,
     WhatsAppService,
+    WhatsAppCommandService,
     SmsOtpService,
     JwtTokenService,
     RefreshTokenService,

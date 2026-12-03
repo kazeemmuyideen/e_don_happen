@@ -11,6 +11,7 @@ import { EvidenceController } from './controllers/evidence.controller.js';
 import { ReportsService } from './services/reports.service.js';
 import { EvidenceService } from './services/evidence.service.js';
 import { EvidenceScannerService } from './services/evidence-scanner.service.js';
+import { ReportLifecycleService } from './services/report-lifecycle.service.js';
 import { Report } from './entities/report.entity.js';
 import { EvidenceAsset } from './entities/evidence-asset.entity.js';
 
@@ -27,6 +28,7 @@ import { EvidenceAsset } from './entities/evidence-asset.entity.js';
     ReportsRepository,
     EvidenceService,
     EvidenceScannerService,
+    ReportLifecycleService,
   ],
   exports: [ReportsService, EvidenceScannerService],
 })

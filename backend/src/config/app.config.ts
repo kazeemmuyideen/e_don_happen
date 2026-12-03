@@ -1,6 +1,10 @@
 export default () => ({
   port: parseInt(process.env.PORT || '3000', 10),
   environment: process.env.NODE_ENV || 'development',
+  logging: {
+    requests: process.env.LOG_REQUESTS !== 'false',
+    slowRequestMs: parseInt(process.env.LOG_SLOW_REQUEST_MS || '1500', 10),
+  },
   operationsToken: process.env.OPERATIONS_TOKEN || '',
   database: {
     host: process.env.DB_HOST || 'localhost',
@@ -71,6 +75,17 @@ export default () => ({
     ),
     escalationMaxLevels: parseInt(
       process.env.SOS_ESCALATION_MAX_LEVELS || '2',
+      10,
+    ),
+  },
+  reportLifecycle: {
+    enabled: process.env.REPORT_LIFECYCLE_ENABLED !== 'false',
+    staleAfterHours: parseInt(
+      process.env.REPORT_STALE_AFTER_HOURS || '48',
+      10,
+    ),
+    intervalMs: parseInt(
+      process.env.REPORT_LIFECYCLE_INTERVAL_MS || '600000',
       10,
     ),
   },

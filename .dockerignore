@@ -1,0 +1,52 @@
+# Version control and local agent configuration
+.git
+.gitignore
+.gitattributes
+.github
+.vscode
+.idea
+
+# Dependencies and build output
+node_modules
+**/node_modules
+dist
+**/dist
+build
+**/build
+coverage
+**/coverage
+*.tsbuildinfo
+**/*.tsbuildinfo
+
+# Local runtime data, logs, and generated artifacts
+.local
+**/.local
+artifacts
+**/artifacts
+logs
+**/logs
+*.log
+**/*.log
+.tmp
+.temp
+pids
+*.pid
+*.seed
+
+# Environment files and deployment secrets
+.env
+.env.*
+**/.env
+**/.env.*
+!backend/.env.example
+!deploy/.env.production.example
+deploy
+
+# Documentation and non-runtime assets
+docs
+**/*.md
+!frontend/public/**/*.md
+
+# OS metadata
+.DS_Store
+Thumbs.db
