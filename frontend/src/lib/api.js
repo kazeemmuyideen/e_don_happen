@@ -1,3 +1,5 @@
+import { deviceId } from './device.js';
+
 const KEY = 'signal:session';
 const DEFAULT_TIMEOUT = 15000;
 const MAX_GET_RETRIES = 2;
@@ -85,6 +87,8 @@ function buildHeaders(rawHeaders, body, current) {
   }
   if (current?.accessToken && !headers.has('Authorization'))
     headers.set('Authorization', `Bearer ${current.accessToken}`);
+  const id = deviceId();
+  if (id && !headers.has('X-Device-Id')) headers.set('X-Device-Id', id);
   return headers;
 }
 

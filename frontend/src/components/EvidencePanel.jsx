@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, session } from '../lib/api.js';
+import { deviceId } from '../lib/device.js';
 
 const field =
   'w-full rounded-xl border border-ink/15 bg-white px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-primary';
@@ -167,6 +168,7 @@ export default function EvidencePanel({
       const response = await fetch(`/api/evidence/${asset.id}/file`, {
         headers: {
           Authorization: `Bearer ${session()?.accessToken || ''}`,
+          'X-Device-Id': deviceId(),
         },
       });
       if (!response.ok) throw new Error('Could not load this image.');
