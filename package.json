@@ -27,11 +27,17 @@
   },
   "overrides": {
     "typeorm": {
-      "glob": "^14.0.6"
+      "glob": "^14.0.7"
     },
     "workbox-build": {
-      "glob": "^14.0.6",
-      "minimatch": "^11.0.1"
+      "glob": "^14.0.7",
+      "minimatch": "^11.0.10"
+    },
+    "@nestjs/cli": {
+      "minimatch": "11.0.10"
+    },
+    "glob": {
+      "minimatch": "^11.0.10"
     }
   }
 }
