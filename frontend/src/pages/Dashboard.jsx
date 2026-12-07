@@ -12,6 +12,7 @@ import ConnectionStatus from '../components/ConnectionStatus.jsx';
 import ReportDetailPanel from '../components/ReportDetailPanel.jsx';
 import SavedPlaces from '../components/SavedPlaces.jsx';
 import AccountDataPanel from '../components/AccountDataPanel.jsx';
+import MyReportsPanel from '../components/MyReportsPanel.jsx';
 import StatusBadge from '../components/StatusBadge.jsx';
 import { disablePush } from '../lib/push.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -126,6 +127,7 @@ export default function Dashboard() {
   });
   const [lastUpdated, setLastUpdated] = useState(null);
   const [notice, setNotice] = useState('');
+  const [myReportsVersion, setMyReportsVersion] = useState(0);
   const [busy, setBusy] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [form, setForm] = useState({
@@ -588,6 +590,7 @@ export default function Dashboard() {
     try {
       await work();
       await reload();
+      setMyReportsVersion((version) => version + 1);
       if (message) showNotice(message);
     } catch (err) {
       setActionError(err);
@@ -601,6 +604,7 @@ export default function Dashboard() {
     clearNotice();
     try {
       await reload();
+      setMyReportsVersion((version) => version + 1);
       showNotice('Feed refreshed.');
     } finally {
       setRefreshing(false);
@@ -725,10 +729,7 @@ export default function Dashboard() {
     'Preferences',
     ...(moderator ? ['Moderation', 'Operations'] : []),
   ];
-  const items =
-    tab === 'My reports'
-      ? reports.filter((r) => r.reporterId === profile?.id)
-      : reports;
+  const items = reports;
   const votable = ['unverified', 'corroborated', 'disputed'];
   const filteredQueue = queue.filter((item) => {
     if (queueFilters.category && item.category !== queueFilters.category)
@@ -965,7 +966,7 @@ export default function Dashboard() {
               onRetry={() => void syncDraftQueue()}
               onDiscard={(id) => void discardDraft(id)}
             />
-            {['Nearby', 'Map', 'My reports', 'Moderation'].includes(tab) && (
+            {['Nearby', 'Map', 'Moderation'].includes(tab) && (
               <div className={`${panel} space-y-4`}>
                 <PostcodeFinder
                   value={feedPostcode}
@@ -1044,15 +1045,19 @@ export default function Dashboard() {
             {tab === 'Moderation' && moderator && (
               <AnalyticsPanel role={profile?.role} compact />
             )}
-            {['Nearby', 'My reports', 'Moderation'].includes(tab) && (
+            {tab === 'My reports' && (
+              <MyReportsPanel
+                renderReport={card}
+                refreshKey={myReportsVersion}
+              />
+            )}
+            {['Nearby', 'Moderation'].includes(tab) && (
               <>
                 <div className="flex items-center justify-between">
                   <h2 className="text-xl font-bold">
                     {tab === 'Moderation'
                       ? 'Review queue'
-                      : tab === 'My reports'
-                        ? 'Your contributions in this area'
-                        : `Around ${feedPostcode?.area || area}`}
+                      : `Around ${feedPostcode?.area || area}`}
                   </h2>
                   <span className="text-sm text-ink-soft">
                     {tab === 'Moderation'

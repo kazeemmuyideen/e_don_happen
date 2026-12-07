@@ -8,7 +8,11 @@ export default function StatusBadge({ state }) {
         ? 'bg-red-100 text-red-800'
         : state === 'corroborated'
           ? 'bg-blue-100 text-blue-800'
-          : 'bg-amber-100 text-amber-800';
+          : state === 'removed'
+            ? 'bg-gray-100 text-gray-800'
+            : state === 'under_review'
+              ? 'bg-sky-100 text-sky-800'
+              : 'bg-amber-100 text-amber-800';
   return (
     <span
       title={STATUS_HELP[state]}

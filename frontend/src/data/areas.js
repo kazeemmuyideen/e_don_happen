@@ -27,6 +27,7 @@ export function areaQuery(name, radiusKm, category) {
 }
 
 export const STATUS_HELP = {
+  under_review: 'A moderator has opened this report for review.',
   unverified: 'Submitted by a resident; not independently verified.',
   corroborated:
     'At least two independent residents confirmed firsthand observations. This is not moderator verification.',
@@ -35,4 +36,5 @@ export const STATUS_HELP = {
     'A moderator reviewed this report and recorded a reason for verification.',
   resolved: 'This incident has been marked resolved.',
   stale: 'This report may no longer reflect current conditions.',
+  removed: 'This report was removed from public view.',
 };

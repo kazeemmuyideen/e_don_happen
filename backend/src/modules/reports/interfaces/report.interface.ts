@@ -12,6 +12,7 @@ export enum ReportCategory {
 
 export enum ReportState {
   UNVERIFIED = 'unverified',
+  UNDER_REVIEW = 'under_review',
   CORROBORATED = 'corroborated',
   VERIFIED = 'verified',
   DISPUTED = 'disputed',
@@ -73,6 +74,13 @@ export interface FeedQueryParams {
   limit?: number;
   offset?: number;
   since?: string;
+  cursor?: string;
+}
+
+export interface MyReportsQueryParams {
+  category?: ReportCategory;
+  state?: ReportState;
+  limit?: number;
   cursor?: string;
 }
 

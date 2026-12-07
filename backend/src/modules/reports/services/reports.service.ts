@@ -24,6 +24,7 @@ import type {
   FeedQueryParams,
   MapPoint,
   MapPointsQueryParams,
+  MyReportsQueryParams,
 } from '../interfaces/report.interface.js';
 import { decodeCursor, encodeCursor } from '../utils/report-cursor.js';
 import { NotificationsService } from '../../notifications/notifications.service.js';
@@ -57,7 +58,10 @@ export class ReportsService {
     const postcode = dto.location.postcode
       ? await this.postcode.validateForReport(dto.location.postcode)
       : null;
-    const [longitude, latitude] = this.resolveCoordinates(dto.location, postcode);
+    const [longitude, latitude] = this.resolveCoordinates(
+      dto.location,
+      postcode,
+    );
     const report = await this.db.transaction(async (manager) => {
       const report = await manager.save(
         Report,
@@ -70,7 +74,8 @@ export class ReportsService {
             type: 'Point',
             coordinates: [longitude, latitude],
           },
-          locationPrecision: postcode?.source === 'nipost' ? 'approximate' : 'area',
+          locationPrecision:
+            postcode?.source === 'nipost' ? 'approximate' : 'area',
           evidenceReferences: [],
           metadata: this.buildMetadata(dto.location, postcode),
           state: ReportState.UNVERIFIED,
@@ -84,10 +89,7 @@ export class ReportsService {
 
   async getReport(id: string) {
     const report = await this.repository.findById(id);
-    if (
-      !report ||
-      !PUBLIC_REPORT_STATES.includes(report.state as ReportState)
-    )
+    if (!report || !PUBLIC_REPORT_STATES.includes(report.state as ReportState))
       throw new NotFoundException('Report not found');
     return this.present(report);
   }
@@ -112,6 +114,31 @@ export class ReportsService {
     );
 
     if (!cursor) return items;
+    const last = items[items.length - 1];
+    return {
+      items,
+      nextCursor:
+        page.hasMore && last
+          ? encodeCursor({
+              submittedAt: new Date(last.submittedAt).toISOString(),
+              id: last.id,
+            })
+          : null,
+    };
+  }
+
+  async getMyReports(
+    userId: string,
+    params: MyReportsQueryParams,
+  ): Promise<FeedPage<any>> {
+    const cursor = params.cursor ? decodeCursor(params.cursor) : undefined;
+    const page = await this.repository.findForReporter(userId, params, cursor);
+    const verifiedReports = await this.reports.count({
+      where: { reporterId: userId, state: ReportState.VERIFIED },
+    });
+    const items = await Promise.all(
+      page.reports.map((report) => this.present(report, verifiedReports)),
+    );
     const last = items[items.length - 1];
     return {
       items,
@@ -196,8 +223,7 @@ export class ReportsService {
   private buildMetadata(
     location: { areaName?: string; postcode?: string },
     postcode:
-      | (PostcodeValidation & { area: PostcodeAreaDetails | null })
-      | null,
+      (PostcodeValidation & { area: PostcodeAreaDetails | null }) | null,
   ) {
     const area =
       postcode?.area?.localityName ||
@@ -227,11 +253,11 @@ export class ReportsService {
   private resolveCoordinates(
     location: { latitude?: number; longitude?: number },
     postcode:
-      | (PostcodeValidation & { area: PostcodeAreaDetails | null })
-      | null,
+      (PostcodeValidation & { area: PostcodeAreaDetails | null }) | null,
   ): [number, number] {
     if (
-      (location.latitude === undefined) !== (location.longitude === undefined)
+      (location.latitude === undefined) !==
+      (location.longitude === undefined)
     )
       throw new BadRequestException(
         'Latitude and longitude must be supplied together.',
@@ -302,9 +328,7 @@ export class ReportsService {
       if (!report) throw new NotFoundException('Report not found');
       if (report.reporterId === userId)
         throw new ForbiddenException('You cannot vote on your own report.');
-      if (
-        !VOTABLE_REPORT_STATES.includes(report.state as ReportState)
-      )
+      if (!VOTABLE_REPORT_STATES.includes(report.state as ReportState))
         throw new BadRequestException('This report is closed for voting.');
       const key = { userId, reportIdOrIncidentId: dto.reportId };
       const existing = await manager.findOneBy(Confirmation, key);

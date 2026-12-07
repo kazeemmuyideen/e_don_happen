@@ -381,6 +381,79 @@ test('frontend-facing API journey and trust boundaries', async (t) => {
     },
   );
   await t.test(
+    'my reports expose complete author history with filters and cursor pagination',
+    async () => {
+      const extra = await call('/reports', {
+        token: author.token,
+        method: 'POST',
+        body: {
+          category: 'utilities',
+          description: 'Integration test: removed report history entry.',
+          location,
+        },
+      });
+      assert.equal(extra.status, 201);
+      assert.equal(
+        (
+          await call(`/reports/${extra.data.id}`, {
+            token: author.token,
+            method: 'DELETE',
+          })
+        ).status,
+        200,
+      );
+      assert.equal((await call(`/reports/${extra.data.id}`)).status, 404);
+
+      const first = await call('/reports/mine?limit=1', {
+        token: author.token,
+      });
+      assert.equal(
+        first.status,
+        200,
+        JSON.stringify(first.data) + '\n' + serverLog,
+      );
+      assert.equal(first.data.items.length, 1);
+      assert.equal(first.data.items[0].reporterId, author.user.id);
+      assert.ok(first.data.nextCursor);
+
+      const second = await call(
+        `/reports/mine?limit=1&cursor=${encodeURIComponent(first.data.nextCursor)}`,
+        { token: author.token },
+      );
+      assert.equal(second.status, 200);
+      assert.notEqual(second.data.items[0].id, first.data.items[0].id);
+
+      const removed = await call('/reports/mine?state=removed', {
+        token: author.token,
+      });
+      assert.equal(removed.status, 200);
+      assert.ok(
+        removed.data.items.some((item) => item.id === extra.data.id),
+      );
+
+      const filtered = await call('/reports/mine?category=utilities', {
+        token: author.token,
+      });
+      assert.equal(filtered.status, 200);
+      assert.ok(filtered.data.items.every((item) => item.category === 'utilities'));
+
+      const others = await call('/reports/mine?limit=50', {
+        token: witness.token,
+      });
+      assert.equal(others.status, 200);
+      assert.ok(
+        others.data.items.every((item) => item.reporterId !== author.user.id),
+      );
+
+      assert.equal((await call('/reports/mine')).status, 401);
+      assert.equal(
+        (await call('/reports/mine?cursor=bad', { token: author.token }))
+          .status,
+        400,
+      );
+    },
+  );
+  await t.test(
     'nearby filters use the report location, category and radius',
     async () => {
       const nearby = await call(
