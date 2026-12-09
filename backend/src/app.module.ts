@@ -14,6 +14,7 @@ import { ModerationModule } from './modules/moderation/moderation.module.js';
 import { BillingModule } from './modules/billing/billing.module.js';
 import { AnalyticsModule } from './modules/analytics/analytics.module.js';
 import { PostcodeModule } from './modules/postcode/postcode.module.js';
+import { GeographyModule } from './modules/geography/geography.module.js';
 import { RedisModule } from './redis/redis.module.js';
 import { AuditModule } from './modules/audit/audit.module.js';
 import { RateLimitMiddleware } from './common/rate-limit.middleware.js';
@@ -40,6 +41,7 @@ import appConfig from './config/app.config.js';
     BillingModule,
     AnalyticsModule,
     PostcodeModule,
+    GeographyModule,
   ],
   controllers: [AppController],
   providers: [

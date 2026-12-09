@@ -17,11 +17,13 @@ import { RefreshTokenService } from './services/refresh-token.service.js';
 import { UserRepository } from './repositories/user.repository.js';
 import { JwtStrategy } from './strategies/jwt.strategy.js';
 import { RolesGuard } from './guards/roles.guard.js';
+import { GeographyModule } from '../geography/geography.module.js';
 import { getJwtSecret } from './utils/jwt-config.js';
 
 @Module({
   imports: [
     TypeOrmModule.forFeature([User, UserLocationPreference]),
+    GeographyModule,
     PassportModule.register({ defaultStrategy: 'jwt' }),
     JwtModule.registerAsync({
       imports: [ConfigModule],

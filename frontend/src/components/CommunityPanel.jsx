@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../lib/api.js';
-import { AREAS } from '../data/areas.js';
 
 const field =
   'w-full rounded-xl border border-ink/15 bg-white px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-primary';
@@ -31,8 +30,8 @@ function normalizePhone(value) {
   return cleaned;
 }
 
-function squareAround(area) {
-  const { latitude: lat, longitude: lng } = AREAS[area];
+function squareAround(point) {
+  const { latitude: lat, longitude: lng } = point;
   const d = 0.01;
   return {
     type: 'Polygon',
@@ -48,7 +47,7 @@ function squareAround(area) {
   };
 }
 
-export default function CommunityPanel({ area, profile, onProfileChanged }) {
+export default function CommunityPanel({ area, location, profile, onProfileChanged }) {
   const [communities, setCommunities] = useState([]);
   const [detail, setDetail] = useState(null);
   const [name, setName] = useState('');
@@ -65,6 +64,16 @@ export default function CommunityPanel({ area, profile, onProfileChanged }) {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
+  const center =
+    location &&
+    Number.isFinite(Number(location.latitude)) &&
+    Number.isFinite(Number(location.longitude))
+      ? {
+          latitude: Number(location.latitude),
+          longitude: Number(location.longitude),
+        }
+      : null;
+  const areaLabel = location?.lgaName || area || 'Nigeria';
   const isAdmin =
     detail &&
     (detail.adminId === profile?.id || ADMIN_ROLES.includes(profile?.role));
@@ -137,15 +146,19 @@ export default function CommunityPanel({ area, profile, onProfileChanged }) {
   async function createCommunity(event) {
     event.preventDefault();
     await run('create', async () => {
+      if (!center)
+        throw new Error(
+          'Select a postcode or primary state/LGA before creating a community.',
+        );
       const created = await api('/communities', {
         method: 'POST',
-        body: { name: name.trim(), boundary: squareAround(area) },
+        body: { name: name.trim(), boundary: squareAround(center) },
       });
       setName('');
       await loadList();
       await loadDetail(created.id);
       await onProfileChanged?.();
-    }, `Community created around ${area}. You are its admin.`);
+    }, `Community created around ${areaLabel}. You are its admin.`);
   }
 
   async function lookup(event) {
@@ -166,11 +179,15 @@ export default function CommunityPanel({ area, profile, onProfileChanged }) {
 
   async function addResponder() {
     await run('add', async () => {
+      if (!center)
+        throw new Error(
+          'Select a postcode or primary state/LGA before adding a responder coverage area.',
+        );
       await api(`/communities/${detail.id}/responders`, {
         method: 'POST',
         body: {
           userId: candidate.id,
-          coverageArea: squareAround(area),
+          coverageArea: squareAround(center),
         },
       });
       setCandidate(null);
@@ -268,8 +285,17 @@ export default function CommunityPanel({ area, profile, onProfileChanged }) {
             <div>
               <h2 className="text-xl font-bold">Start a community</h2>
               <p className="mt-2 text-sm text-ink-soft">
-                Creates a demo boundary around {area} and makes you its admin.
+                Creates a demo boundary around {areaLabel} and makes you its admin.
               </p>
+              {!center && (
+                <p
+                  role="status"
+                  className="mt-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900"
+                >
+                  Choose a primary postcode or state/LGA in Preferences before
+                  creating a community.
+                </p>
+              )}
             </div>
             <label className="block text-sm font-bold">
               Community name
@@ -280,7 +306,7 @@ export default function CommunityPanel({ area, profile, onProfileChanged }) {
                 maxLength={100}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder={`${area} Neighbourhood Watch`}
+                placeholder={`${areaLabel} Neighbourhood Watch`}
               />
             </label>
             <button className="btn-primary" disabled={Boolean(pending.create)}>

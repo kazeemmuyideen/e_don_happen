@@ -17,6 +17,27 @@ export const CATEGORIES = [
   'event',
   'other',
 ];
+
+export const CATEGORY_META = {
+  traffic: { label: 'Traffic', tone: 'bg-amber-100 text-amber-950' },
+  weather: { label: 'Weather', tone: 'bg-sky-100 text-sky-950' },
+  fire: { label: 'Fire', tone: 'bg-red-100 text-red-950' },
+  security: { label: 'Security', tone: 'bg-indigo-100 text-indigo-950' },
+  medical: { label: 'Medical', tone: 'bg-rose-100 text-rose-950' },
+  utilities: { label: 'Utilities', tone: 'bg-teal-100 text-teal-950' },
+  community: { label: 'Community', tone: 'bg-emerald-100 text-emerald-950' },
+  event: { label: 'Event', tone: 'bg-violet-100 text-violet-950' },
+  other: { label: 'Other', tone: 'bg-slate-100 text-slate-900' },
+};
+
+export function categoryMeta(category) {
+  return (
+    CATEGORY_META[String(category || '').toLowerCase()] || {
+      label: String(category || 'Report'),
+      tone: 'bg-slate-100 text-slate-900',
+    }
+  );
+}
 export function areaQuery(name, radiusKm, category) {
   const query = new URLSearchParams({
     ...AREAS[name],

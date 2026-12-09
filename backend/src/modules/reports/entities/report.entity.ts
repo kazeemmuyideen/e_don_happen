@@ -39,6 +39,15 @@ export class Report {
   @Column({ type: 'varchar', length: 50, name: 'location_precision' })
   locationPrecision: string;
 
+  @Column({ type: 'varchar', length: 2, name: 'state_code', nullable: true })
+  stateCode: string | null;
+
+  @Column({ type: 'varchar', length: 8, name: 'lga_id', nullable: true })
+  lgaId: string | null;
+
+  @Column({ type: 'varchar', length: 12, name: 'ward_id', nullable: true })
+  wardId: string | null;
+
   @Column({ type: 'varchar', length: 50, default: 'unverified' })
   state: string;
 

@@ -54,6 +54,12 @@ export interface ReportResponse {
     coordinates: [number, number];
   };
   locationPrecision: LocationPrecision;
+  stateCode?: string;
+  stateName?: string;
+  lgaId?: string;
+  lgaName?: string;
+  wardId?: string;
+  wardName?: string;
   state: ReportState;
   evidenceReferences?: string[];
   reporter?: {
@@ -66,6 +72,9 @@ export interface ReportResponse {
 
 export interface FeedQueryParams {
   postcode?: string;
+  stateCode?: string;
+  lgaId?: string;
+  wardId?: string;
   latitude?: number;
   longitude?: number;
   radius?: number;
@@ -95,10 +104,15 @@ export interface MapPoint {
   longitude: number;
   category: ReportCategory;
   state: ReportState;
+  stateCode?: string;
+  lgaId?: string;
 }
 
 export interface MapPointsQueryParams {
   postcode?: string;
+  stateCode?: string;
+  lgaId?: string;
+  wardId?: string;
   latitude?: number;
   longitude?: number;
   radius?: number;

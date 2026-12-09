@@ -52,6 +52,20 @@ export class ReportsRepository {
       });
     }
 
+    if (params.stateCode) {
+      query.andWhere('report.state_code = :stateCode', {
+        stateCode: params.stateCode,
+      });
+    }
+
+    if (params.lgaId) {
+      query.andWhere('report.lga_id = :lgaId', { lgaId: params.lgaId });
+    }
+
+    if (params.wardId) {
+      query.andWhere('report.ward_id = :wardId', { wardId: params.wardId });
+    }
+
     if (
       params.latitude !== undefined &&
       params.longitude !== undefined &&
@@ -151,6 +165,8 @@ export class ReportsRepository {
       id: string;
       category: string;
       state: string;
+      stateCode: string | null;
+      lgaId: string | null;
       lat: number;
       lng: number;
     }>
@@ -160,6 +176,8 @@ export class ReportsRepository {
       .select('report.id', 'id')
       .addSelect('report.category', 'category')
       .addSelect('report.state', 'state')
+      .addSelect('report.state_code', 'stateCode')
+      .addSelect('report.lga_id', 'lgaId')
       .addSelect('ST_X(report.coordinates_or_area)', 'lng')
       .addSelect('ST_Y(report.coordinates_or_area)', 'lat')
       .where('report.state IN (:...states)', {
@@ -171,6 +189,20 @@ export class ReportsRepository {
       query.andWhere("report.metadata->>'postcode' LIKE :postcode", {
         postcode: `${prefix}%`,
       });
+    }
+
+    if (params.stateCode) {
+      query.andWhere('report.state_code = :stateCode', {
+        stateCode: params.stateCode,
+      });
+    }
+
+    if (params.lgaId) {
+      query.andWhere('report.lga_id = :lgaId', { lgaId: params.lgaId });
+    }
+
+    if (params.wardId) {
+      query.andWhere('report.ward_id = :wardId', { wardId: params.wardId });
     }
 
     if (

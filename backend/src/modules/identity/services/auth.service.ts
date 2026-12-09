@@ -37,6 +37,7 @@ import {
 } from '../dto/auth.dto.js';
 import { normalizePhone } from '../utils/phone.js';
 import { AuditService } from '../../audit/audit.service.js';
+import { GeographyService } from '../../geography/geography.service.js';
 
 const GENERIC_OTP_SEND_MESSAGE =
   'If this number is eligible, a verification code was sent.';
@@ -51,6 +52,7 @@ export class AuthService {
     private readonly audit: AuditService,
     private readonly refreshTokens: RefreshTokenService,
     @Optional() private readonly db?: DataSource,
+    @Optional() private readonly geography?: GeographyService,
   ) {}
 
   async sendOtp(
@@ -163,8 +165,28 @@ export class AuthService {
     if (updateProfileDto.displayName)
       user.displayName = updateProfileDto.displayName;
     if (updateProfileDto.language) user.language = updateProfileDto.language;
-    if (updateProfileDto.lgas)
+    if (updateProfileDto.nationalAreas) {
+      const nationalAreas = updateProfileDto.nationalAreas.map((area) => {
+        const resolved = this.geography?.resolveLocation(area);
+        return {
+          stateCode: resolved?.stateCode ?? area.stateCode,
+          stateName: resolved?.stateName,
+          lgaId: resolved?.lgaId ?? area.lgaId,
+          lgaName: resolved?.lgaName,
+          latitude: resolved?.latitude,
+          longitude: resolved?.longitude,
+        };
+      });
+      user.metadata = {
+        ...user.metadata,
+        nationalAreas,
+        lgas: nationalAreas
+          .map((area) => area.lgaName)
+          .filter((name): name is string => Boolean(name)),
+      };
+    } else if (updateProfileDto.lgas) {
       user.metadata = { ...user.metadata, lgas: updateProfileDto.lgas };
+    }
     if (updateProfileDto.privacySettings) {
       user.privacySettings = {
         ...(user.privacySettings || {}),
@@ -255,6 +277,7 @@ export class AuthService {
       role: user.role,
       accountStatus: user.accountStatus,
       lgas: user.metadata?.lgas || [],
+      nationalAreas: user.metadata?.nationalAreas || [],
       verifiedReports,
       trustedContributor: verifiedReports >= 10,
       language: user.language,
@@ -562,6 +585,7 @@ export class AuthService {
           communityId: user.communityId ?? null,
           createdAt: user.createdAt,
           lgas: user.metadata?.lgas ?? [],
+          nationalAreas: user.metadata?.nationalAreas ?? [],
           privacySettings: user.privacySettings ?? null,
         },
         reports: reports.map((report) => ({

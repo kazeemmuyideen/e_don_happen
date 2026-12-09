@@ -154,7 +154,7 @@ export default function ReportDetailPanel({
           <span className="capitalize">{report.category || 'other'}</span>
         </Detail>
         <Detail label="Area">
-          {report.areaName || report.metadata?.areaName || 'Lagos'}
+          {report.areaName || report.metadata?.areaName || 'Nigeria'}
         </Detail>
         <Detail label="Postcode area">
           {report.postcodeArea ||

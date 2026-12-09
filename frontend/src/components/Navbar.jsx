@@ -99,7 +99,7 @@ export default function Navbar() {
                 Login
               </NavLink>
               <NavLink to="/register" className="btn-primary text-sm">
-                Sign up
+                Join free
               </NavLink>
             </>
           )}
@@ -176,7 +176,7 @@ export default function Navbar() {
                 onClick={close}
                 className="btn-primary w-full text-sm"
               >
-                Sign up
+                Join free
               </Link>
             </>
           )}

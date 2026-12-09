@@ -34,6 +34,8 @@ import {
   PostcodeValidation,
 } from '../../postcode/postcode.service.js';
 import { formatPostcodeArea } from '../../postcode/utils/postcode.js';
+import { GeographyService } from '../../geography/geography.service.js';
+import type { ResolvedGeography } from '../../geography/interfaces/geography.interface.js';
 
 @Injectable()
 export class ReportsService {
@@ -43,6 +45,7 @@ export class ReportsService {
     private readonly db: DataSource,
     private readonly notifications: NotificationsService,
     private readonly postcode: PostcodeService,
+    private readonly geography: GeographyService,
   ) {}
 
   async createReport(userId: string, dto: CreateReportDto) {
@@ -58,9 +61,11 @@ export class ReportsService {
     const postcode = dto.location.postcode
       ? await this.postcode.validateForReport(dto.location.postcode)
       : null;
+    const geography = this.resolveGeography(dto.location, postcode);
     const [longitude, latitude] = this.resolveCoordinates(
       dto.location,
       postcode,
+      geography,
     );
     const report = await this.db.transaction(async (manager) => {
       const report = await manager.save(
@@ -76,8 +81,11 @@ export class ReportsService {
           },
           locationPrecision:
             postcode?.source === 'nipost' ? 'approximate' : 'area',
+          stateCode: geography.stateCode ?? null,
+          lgaId: geography.lgaId ?? null,
+          wardId: geography.wardId ?? null,
           evidenceReferences: [],
-          metadata: this.buildMetadata(dto.location, postcode),
+          metadata: this.buildMetadata(dto.location, postcode, geography),
           state: ReportState.UNVERIFIED,
         }),
       );
@@ -103,7 +111,10 @@ export class ReportsService {
       throw new BadRequestException('Cursor and offset cannot be combined.');
 
     const cursor = params.cursor ? decodeCursor(params.cursor) : undefined;
-    const page = await this.repository.findForFeed(params, cursor);
+    const page = await this.repository.findForFeed(
+      this.normalizeGeographyFilters(params),
+      cursor,
+    );
     const counts = await this.repository.countVerifiedByReporterIds([
       ...new Set(page.reports.map((report) => report.reporterId)),
     ]);
@@ -157,13 +168,17 @@ export class ReportsService {
       throw new BadRequestException(
         'Latitude and longitude must be supplied together.',
       );
-    const rows = await this.repository.findMapPoints(params);
+    const rows = await this.repository.findMapPoints(
+      this.normalizeGeographyFilters(params),
+    );
     return rows.map((row) => ({
       id: row.id,
       latitude: Math.round(Number(row.lat) * 100) / 100,
       longitude: Math.round(Number(row.lng) * 100) / 100,
       category: row.category as MapPoint['category'],
       state: row.state as MapPoint['state'],
+      stateCode: row.stateCode ?? undefined,
+      lgaId: row.lgaId ?? undefined,
     }));
   }
 
@@ -180,7 +195,17 @@ export class ReportsService {
       reporterId: report.reporterId,
       observedAt: report.observedAt,
       submittedAt: report.submittedAt,
-      areaName: report.metadata?.areaName || 'Lagos',
+      areaName:
+        report.metadata?.areaName ||
+        report.metadata?.lgaName ||
+        report.metadata?.stateName ||
+        'Nigeria',
+      stateCode: report.stateCode ?? report.metadata?.stateCode,
+      stateName: report.metadata?.stateName,
+      lgaId: report.lgaId ?? report.metadata?.lgaId,
+      lgaName: report.metadata?.lgaName,
+      wardId: report.wardId ?? report.metadata?.wardId,
+      wardName: report.metadata?.wardName,
       postcodeArea:
         report.metadata?.postcodeArea ||
         (report.metadata?.postcode
@@ -221,17 +246,38 @@ export class ReportsService {
   }
 
   private buildMetadata(
-    location: { areaName?: string; postcode?: string },
+    location: {
+      areaName?: string;
+      postcode?: string;
+      stateCode?: string;
+      lgaId?: string;
+      wardId?: string;
+    },
     postcode:
       (PostcodeValidation & { area: PostcodeAreaDetails | null }) | null,
+    geography: ResolvedGeography,
   ) {
     const area =
       postcode?.area?.localityName ||
       postcode?.area?.lgaName ||
       location.areaName ||
+      geography.lgaName ||
+      geography.stateName ||
       'Selected area';
     return {
       areaName: area,
+      ...(geography.stateCode && {
+        stateCode: geography.stateCode,
+        stateName: geography.stateName,
+      }),
+      ...(geography.lgaId && {
+        lgaId: geography.lgaId,
+        lgaName: geography.lgaName,
+      }),
+      ...(geography.wardId && {
+        wardId: geography.wardId,
+        wardName: geography.wardName,
+      }),
       ...(postcode && {
         postcode: postcode.postcode,
         postcodeArea: formatPostcodeArea(postcode.postcode),
@@ -250,10 +296,62 @@ export class ReportsService {
     };
   }
 
+  private normalizeGeographyFilters<
+    T extends { stateCode?: string; lgaId?: string; wardId?: string },
+  >(params: T): T {
+    if (!params.stateCode && !params.lgaId && !params.wardId) return params;
+    const resolved = this.geography.resolveLocation(params);
+    return {
+      ...params,
+      stateCode: resolved.stateCode,
+      lgaId: resolved.lgaId,
+      wardId: resolved.wardId,
+    };
+  }
+
+  private resolveGeography(
+    location: {
+      latitude?: number;
+      longitude?: number;
+      stateCode?: string;
+      lgaId?: string;
+      wardId?: string;
+    },
+    postcode:
+      (PostcodeValidation & { area: PostcodeAreaDetails | null }) | null,
+  ): ResolvedGeography {
+    if (location.stateCode || location.lgaId || location.wardId)
+      return this.geography.resolveLocation(location);
+
+    if (postcode?.area?.stateName) {
+      const state = this.geography.findStateByName(postcode.area.stateName);
+      if (state) {
+        const lga = postcode.area.lgaName
+          ? this.geography.findLgaByName(state.code, postcode.area.lgaName)
+          : undefined;
+        return this.geography.resolveLocation({
+          stateCode: state.code,
+          ...(lga && { lgaId: lga.id }),
+        });
+      }
+    }
+
+    if (location.latitude !== undefined && location.longitude !== undefined) {
+      const lga = this.geography.nearestLga(
+        location.latitude,
+        location.longitude,
+      );
+      if (lga) return this.geography.resolveLocation({ lgaId: lga.id });
+    }
+
+    return {};
+  }
+
   private resolveCoordinates(
     location: { latitude?: number; longitude?: number },
     postcode:
       (PostcodeValidation & { area: PostcodeAreaDetails | null }) | null,
+    geography: ResolvedGeography,
   ): [number, number] {
     if (
       (location.latitude === undefined) !==
@@ -262,11 +360,17 @@ export class ReportsService {
       throw new BadRequestException(
         'Latitude and longitude must be supplied together.',
       );
-    const latitude = location.latitude ?? postcode?.coordinates?.latitude;
-    const longitude = location.longitude ?? postcode?.coordinates?.longitude;
+    const latitude =
+      location.latitude ??
+      postcode?.coordinates?.latitude ??
+      geography.latitude;
+    const longitude =
+      location.longitude ??
+      postcode?.coordinates?.longitude ??
+      geography.longitude;
     if (latitude === undefined || longitude === undefined)
       throw new BadRequestException(
-        'Provide coordinates or a postcode resolved from your location or a map link.',
+        'Provide coordinates, a postcode, or an LGA/state from the geography API.',
       );
     return [longitude, latitude];
   }
@@ -293,17 +397,22 @@ export class ReportsService {
       const postcode = dto.location.postcode
         ? await this.postcode.validateForReport(dto.location.postcode)
         : null;
+      const geography = this.resolveGeography(dto.location, postcode);
       const [longitude, latitude] = this.resolveCoordinates(
         dto.location,
         postcode,
+        geography,
       );
       report.coordinatesOrArea = {
         type: 'Point',
         coordinates: [longitude, latitude],
       };
+      report.stateCode = geography.stateCode ?? report.stateCode;
+      report.lgaId = geography.lgaId ?? report.lgaId;
+      report.wardId = geography.wardId ?? report.wardId;
       report.metadata = {
         ...report.metadata,
-        ...this.buildMetadata(dto.location, postcode),
+        ...this.buildMetadata(dto.location, postcode, geography),
       };
     }
     if (dto.observedAt) {

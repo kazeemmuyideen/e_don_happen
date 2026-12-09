@@ -3,10 +3,8 @@ import SosPanel from '../components/SosPanel.jsx';
 import CommunityPanel from '../components/CommunityPanel.jsx';
 import OpsPanel from '../components/OpsPanel.jsx';
 import EvidencePanel from '../components/EvidencePanel.jsx';
-import AreaMultiSelect from '../components/AreaMultiSelect.jsx';
 import LiveMapPanel from '../components/LiveMapPanel.jsx';
 import DraftQueuePanel from '../components/DraftQueuePanel.jsx';
-import PostcodeFinder from '../components/PostcodeFinder.jsx';
 import AnalyticsPanel from '../components/AnalyticsPanel.jsx';
 import ConnectionStatus from '../components/ConnectionStatus.jsx';
 import ReportDetailPanel from '../components/ReportDetailPanel.jsx';
@@ -14,6 +12,11 @@ import SavedPlaces from '../components/SavedPlaces.jsx';
 import AccountDataPanel from '../components/AccountDataPanel.jsx';
 import MyReportsPanel from '../components/MyReportsPanel.jsx';
 import StatusBadge from '../components/StatusBadge.jsx';
+import CategoryBadge from '../components/CategoryBadge.jsx';
+import CategoryPicker from '../components/CategoryPicker.jsx';
+import DashboardNav from '../components/DashboardNav.jsx';
+import LocationSetup from '../components/LocationSetup.jsx';
+import SafetyNotice from '../components/SafetyNotice.jsx';
 import { disablePush } from '../lib/push.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
@@ -30,13 +33,20 @@ import {
   saveSavedPlace,
 } from '../lib/savedPlaces.js';
 import { formatTimestamp as when } from '../lib/format.js';
-import { AREAS, CATEGORIES, STATUS_HELP } from '../data/areas.js';
+import {
+  AREAS,
+  CATEGORIES,
+  STATUS_HELP,
+  categoryMeta,
+} from '../data/areas.js';
 import { PREFERENCE_CATEGORIES } from '../data/preferences.js';
 import { formatPostcodeInput } from '../lib/postcode.js';
 
 const field =
   'w-full rounded-xl border border-ink/15 bg-white px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-primary';
 const panel = 'rounded-3xl border border-ink/10 bg-white p-5 shadow-sm sm:p-6';
+const DEMO_MODE =
+  import.meta.env.DEV || import.meta.env.VITE_DEMO_MODE === 'true';
 
 function toError(value) {
   return value instanceof Error
@@ -92,8 +102,9 @@ export default function Dashboard() {
   const focusSosId = params.get('sos');
 
   const [profile, setProfile] = useState(null);
-  const [areas, setAreas] = useState(['Yaba']);
-  const area = areas[0] || 'Yaba';
+  const [areas, setAreas] = useState([]);
+  const [nationalAreas, setNationalAreas] = useState([]);
+  const area = nationalAreas[0]?.lgaName || areas[0] || 'Nigeria';
   const [feedPostcode, setFeedPostcode] = useState(null);
   const [reportPostcode, setReportPostcode] = useState(null);
   const [preferencesPostcode, setPreferencesPostcode] = useState(null);
@@ -165,12 +176,36 @@ export default function Dashboard() {
     );
   }
 
+  function legacyAreaCoordinates() {
+    const name = areas.find((item) => AREAS[item]);
+    return name ? AREAS[name] : null;
+  }
+
+  function hasNotificationArea(location) {
+    return (
+      hasResolvedPoint(location) ||
+      hasResolvedPoint(nationalAreas[0]) ||
+      Boolean(legacyAreaCoordinates())
+    );
+  }
+
   function subscriptionAreasFor(location) {
-    const fallback = areas.map((name) => ({
-      ...AREAS[name],
-      name,
-      areaOrRadius: radius,
-    }));
+    const fallback = nationalAreas.length
+      ? nationalAreas.filter(hasResolvedPoint).map((item) => ({
+          name: item.lgaName,
+          latitude: Number(item.latitude),
+          longitude: Number(item.longitude),
+          areaOrRadius: radius,
+          stateCode: item.stateCode,
+          lgaId: item.lgaId,
+        }))
+      : areas
+          .filter((name) => AREAS[name])
+          .map((name) => ({
+            ...AREAS[name],
+            name,
+            areaOrRadius: radius,
+          }));
     if (!hasResolvedPoint(location)) return fallback;
     return [
       {
@@ -289,11 +324,19 @@ export default function Dashboard() {
       setProfile(data);
       setPanelError('profile', null);
       markLoaded('profile');
-      if (!initialized.current && Array.isArray(data?.lgas)) {
-        const saved = data.lgas.filter((name) => AREAS[name]).slice(0, 3);
-        if (saved.length) {
+      if (!initialized.current) {
+        const savedNational = Array.isArray(data?.nationalAreas)
+          ? data.nationalAreas.filter((item) => item?.lgaId)
+          : [];
+        if (savedNational.length) {
           initialized.current = true;
-          setAreas(saved);
+          setNationalAreas(savedNational);
+        } else if (Array.isArray(data?.lgas)) {
+          const saved = data.lgas.filter((name) => AREAS[name]).slice(0, 3);
+          if (saved.length) {
+            initialized.current = true;
+            setAreas(saved);
+          }
         }
       }
       return data;
@@ -308,7 +351,8 @@ export default function Dashboard() {
   const fetchFeed = useCallback(async () => {
     const id = begin('feed');
     setPanelLoading('feed', true);
-    const selectedAreas = areas.length ? areas : ['Yaba'];
+    const validNationalAreas = nationalAreas.filter(hasResolvedPoint);
+    const selectedAreas = validNationalAreas.length ? validNationalAreas : areas;
     const postcode = feedPostcode?.postcode || '';
     try {
       const requests = hasResolvedPoint(feedPostcode)
@@ -321,16 +365,31 @@ export default function Dashboard() {
               ...(postcode ? { postcode } : {}),
             }),
           ]
-        : selectedAreas.map((name) => {
-            const query = new URLSearchParams({
-              ...AREAS[name],
-              radius: String(radius * 1000),
-              limit: '100',
-              ...(postcode ? { postcode } : {}),
-            });
-            if (category) query.set('category', category);
-            return query;
-          });
+        : selectedAreas.length
+          ? selectedAreas.map((item) => {
+              const query = new URLSearchParams({
+                ...(item.lgaId
+                  ? {
+                      latitude: String(Number(item.latitude)),
+                      longitude: String(Number(item.longitude)),
+                      stateCode: item.stateCode,
+                      lgaId: item.lgaId,
+                    }
+                  : AREAS[item] || {}),
+                radius: String(radius * 1000),
+                limit: '100',
+                ...(postcode ? { postcode } : {}),
+              });
+              if (category) query.set('category', category);
+              return query;
+            })
+          : [
+              new URLSearchParams({
+                limit: '100',
+                ...(postcode ? { postcode } : {}),
+                ...(category ? { category } : {}),
+              }),
+            ];
       const batches = await Promise.all(
         requests.map(async (query) => {
           if (category && !query.has('category')) query.set('category', category);
@@ -353,7 +412,7 @@ export default function Dashboard() {
     } finally {
       if (isCurrent('feed', id)) setPanelLoading('feed', false);
     }
-  }, [areas, begin, category, feedPostcode, isCurrent, markLoaded, radius, setPanelError, setPanelLoading]);
+  }, [areas, begin, category, feedPostcode, isCurrent, markLoaded, nationalAreas, radius, setPanelError, setPanelLoading]);
 
   const fetchInbox = useCallback(async () => {
     const id = begin('inbox');
@@ -614,19 +673,44 @@ export default function Dashboard() {
   async function publish(event) {
     event.preventDefault();
     await act(async () => {
+      const primaryNational = nationalAreas.find(hasResolvedPoint);
+      const legacyArea = areas.find((name) => AREAS[name]);
       const fallbackCoordinates = hasResolvedPoint(reportPostcode)
         ? {
             latitude: Number(reportPostcode.latitude),
             longitude: Number(reportPostcode.longitude),
           }
-        : AREAS[area];
+        : primaryNational
+          ? {
+              latitude: Number(primaryNational.latitude),
+              longitude: Number(primaryNational.longitude),
+            }
+          : legacyArea
+            ? AREAS[legacyArea]
+            : null;
+      if (!fallbackCoordinates)
+        throw new Error(
+          'Choose a postcode or at least one state/LGA before publishing.',
+        );
       const body = {
         category: form.category,
         description: form.description,
         location: {
           ...fallbackCoordinates,
-          areaName: reportPostcode?.area || area,
+          areaName:
+            reportPostcode?.area ||
+            primaryNational?.lgaName ||
+            legacyArea ||
+            'Nigeria',
           radius: 1000,
+          ...(hasResolvedPoint(reportPostcode)
+            ? {}
+            : primaryNational
+              ? {
+                  stateCode: primaryNational.stateCode,
+                  lgaId: primaryNational.lgaId,
+                }
+              : {}),
           ...(reportPostcode?.postcode
             ? { postcode: reportPostcode.postcode }
             : {}),
@@ -698,21 +782,31 @@ export default function Dashboard() {
   async function toggleCategory(cat) {
     const existing = subscriptions.some((s) => s.category === cat);
     await act(
-      () =>
-        api(`/notifications/subscriptions${existing ? `/${cat}` : ''}`, {
+      () => {
+        if (!existing && !hasNotificationArea(preferencesPostcode))
+          throw new Error(
+            'Select a postcode or state/LGA before enabling notifications.',
+          );
+        return api(`/notifications/subscriptions${existing ? `/${cat}` : ''}`, {
           method: existing ? 'DELETE' : 'POST',
           ...(!existing
             ? {
                 body: {
                   category: cat,
                   areaOrRadius: radius,
-                  ...AREAS[area],
+                  ...(hasResolvedPoint(nationalAreas[0])
+                    ? {
+                        latitude: Number(nationalAreas[0].latitude),
+                        longitude: Number(nationalAreas[0].longitude),
+                      }
+                    : legacyAreaCoordinates() || {}),
                   areas: subscriptionAreasFor(preferencesPostcode),
                   priorityThreshold: 'normal',
                 },
               }
             : {}),
-        }),
+        });
+      },
       `${cat} notifications ${existing ? 'disabled' : 'enabled'} for this account.`,
     );
   }
@@ -748,9 +842,10 @@ export default function Dashboard() {
   function emptyState() {
     return (
       <div className={`${panel} py-12 text-center`}>
-        <h3 className="text-lg font-bold">No reports in this view</h3>
-        <p className="mt-2 text-sm text-ink-soft">
-          Try another area or category, or share a local observation.
+        <h3 className="text-lg font-bold">Nothing here yet</h3>
+        <p className="mx-auto mt-2 max-w-sm text-sm text-ink-soft">
+          No public reports match this area and category. Be the first
+          neighbour to share what you saw.
         </p>
         <button
           type="button"
@@ -767,8 +862,9 @@ export default function Dashboard() {
     return (
       <article key={item.id} className={panel}>
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-bold uppercase tracking-wider text-ink-soft">
-            {item.category || 'report'} | {item.areaName || 'Lagos'}
+          <CategoryBadge category={item.category} />
+          <span className="text-xs font-bold text-ink-soft">
+            {item.areaName || 'Nigeria'}
           </span>
           <StatusBadge state={item.currentState} />
           {item.flagCount > 0 && (
@@ -778,7 +874,7 @@ export default function Dashboard() {
           )}
         </div>
         <button
-          className="mt-3 block text-left text-lg font-bold leading-relaxed hover:underline"
+          className="mt-3 block text-left text-base font-bold leading-relaxed hover:underline sm:text-lg"
           onClick={() => openReport(item.id)}
         >
           {item.description || item.targetPreview}
@@ -804,16 +900,16 @@ export default function Dashboard() {
     return (
       <article key={report.id} className={panel}>
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-bold uppercase tracking-wider text-ink-soft">
-            {report.category} |{' '}
-            {report.areaName || report.metadata?.areaName || 'Lagos'}
+          <CategoryBadge category={report.category} />
+          <span className="text-xs font-bold text-ink-soft">
+            {report.areaName || report.metadata?.areaName || 'Nigeria'}
             {(report.postcodeArea ||
               (report.postcode
                 ? formatPostcodeInput(report.postcode)
                 : '')) && (
-              <span className="font-mono normal-case">
+              <span className="font-mono font-normal">
                 {' '}
-                | postcode area{' '}
+                ·{' '}
                 {report.postcodeArea ||
                   formatPostcodeInput(report.postcode).split(' ').slice(0, 3).join(' ')}
               </span>
@@ -822,7 +918,7 @@ export default function Dashboard() {
           <StatusBadge state={report.state} />
         </div>
         <button
-          className="mt-3 block text-left text-lg font-bold leading-relaxed hover:underline"
+          className="mt-3 block text-left text-base font-bold leading-relaxed hover:underline sm:text-lg"
           onClick={() => openReport(report.id)}
         >
           {report.description}
@@ -851,8 +947,9 @@ export default function Dashboard() {
               className="rounded-full border border-ink/15 px-3 py-2 text-xs font-bold disabled:opacity-40"
               disabled={busy || own || !votable.includes(report.state)}
               onClick={() => vote(report, 'confirm')}
+              aria-label="Confirm you saw this firsthand"
             >
-              Confirm firsthand | {report.confirmationsCount || 0}
+              Confirm | {report.confirmationsCount || 0}
             </button>
             <button
               className="rounded-full border border-ink/15 px-3 py-2 text-xs font-bold disabled:opacity-40"
@@ -873,14 +970,15 @@ export default function Dashboard() {
   }
 
   return (
-    <section className="min-h-screen bg-primary-soft/50 py-8">
+    <section className="min-h-screen bg-primary-soft/40 pt-8 pb-28 lg:pb-10">
       <div className="container-app">
-        <div className="mb-6 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
-          <strong>Local pilot demo</strong> | Seeded reports are illustrative.
-          Install from the HTTPS sharing link to enable optional phone
-          notifications. SMS delivery and external emergency dispatch require
-          provider credentials; local demo keeps SOS alerts in this app.
-        </div>
+        {DEMO_MODE && (
+          <div className="mb-5 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-950">
+            <strong>Demo mode</strong> | Seeded reports are illustrative. SMS,
+            external SOS dispatch and payment capture use local demo paths.
+          </div>
+        )}
+        <SafetyNotice className="mb-6" />
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <p className="text-sm font-semibold text-primary-dark">
@@ -897,6 +995,25 @@ export default function Dashboard() {
                 ? `Last updated ${when(lastUpdated)}`
                 : 'Waiting for first update'}
             </p>
+            <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
+              <span className="rounded-full border border-ink/15 bg-white px-3 py-1.5 font-semibold">
+                Showing: {feedPostcode?.area || area}
+              </span>
+              <button
+                type="button"
+                className="rounded-full px-2 py-1.5 font-bold text-primary-dark hover:bg-white"
+                onClick={() => {
+                  changeTab('Nearby');
+                  window.setTimeout(() => {
+                    document
+                      .getElementById('area-setup')
+                      ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                  }, 50);
+                }}
+              >
+                Change area
+              </button>
+            </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <ConnectionStatus
@@ -930,23 +1047,12 @@ export default function Dashboard() {
             </button>
           </div>
         </div>
-        <nav
-          aria-label="Dashboard"
-          className="my-7 flex gap-2 overflow-x-auto pb-2"
-        >
-          {tabs.map((t) => (
-            <button
-              key={t}
-              type="button"
-              aria-current={tab === t ? 'page' : undefined}
-              className={`shrink-0 rounded-full px-5 py-2.5 text-sm font-bold ${tab === t ? 'bg-ink text-white' : 'bg-white text-ink'}`}
-              onClick={() => changeTab(t)}
-            >
-              {t}
-              {t === 'Notifications' && unread > 0 ? ` (${unread})` : ''}
-            </button>
-          ))}
-        </nav>
+        <DashboardNav
+          tabs={tabs}
+          tab={tab}
+          onChange={changeTab}
+          unread={unread}
+        />
         <PanelError error={actionError} />
         {notice && (
           <p
@@ -968,44 +1074,45 @@ export default function Dashboard() {
             />
             {['Nearby', 'Map', 'Moderation'].includes(tab) && (
               <div className={`${panel} space-y-4`}>
-                <PostcodeFinder
-                  value={feedPostcode}
-                  onChange={setFeedPostcode}
-                  label="Primary feed location"
-                  compact
+                <LocationSetup
+                  id="area-setup"
+                  title="Where should we look?"
+                  description="Pick the state and LGA you care about. You can follow up to three LGAs. A postcode is optional and only adds precision."
+                  areas={nationalAreas}
+                  onAreasChange={setNationalAreas}
+                  postcode={feedPostcode}
+                  onPostcodeChange={setFeedPostcode}
+                  postcodeLabel="Refine feed with a postcode"
                 />
-                <div className="grid gap-3 sm:grid-cols-3">
-                  <AreaMultiSelect
-                    value={areas}
-                    onChange={changeAreas}
-                    label="Fallback feed areas"
-                  />
+                <div className="grid gap-3 sm:grid-cols-2">
                   <label className="text-xs font-bold">
-                  Radius
-                  <select
-                    className={`${field} mt-2`}
-                    value={radius}
-                    onChange={(e) => setRadius(Number(e.target.value))}
-                  >
-                    {[1, 3, 5, 10, 25].map((r) => (
-                      <option key={r} value={r}>
-                        {r} km
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="text-xs font-bold">
-                  Category
-                  <select
-                    className={`${field} mt-2`}
-                    value={category}
-                    onChange={(e) => setCategory(e.target.value)}
-                  >
-                    <option value="">All categories</option>
-                    {CATEGORIES.map((c) => (
-                      <option key={c}>{c}</option>
-                    ))}
-                  </select>
+                    Radius
+                    <select
+                      className={`${field} mt-2`}
+                      value={radius}
+                      onChange={(e) => setRadius(Number(e.target.value))}
+                    >
+                      {[1, 3, 5, 10, 25].map((r) => (
+                        <option key={r} value={r}>
+                          {r} km
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="text-xs font-bold">
+                    Category
+                    <select
+                      className={`${field} mt-2`}
+                      value={category}
+                      onChange={(e) => setCategory(e.target.value)}
+                    >
+                      <option value="">All categories</option>
+                      {CATEGORIES.map((c) => (
+                        <option key={c} value={c}>
+                          {categoryMeta(c).label}
+                        </option>
+                      ))}
+                    </select>
                   </label>
                 </div>
               </div>
@@ -1013,6 +1120,7 @@ export default function Dashboard() {
             {tab === 'Map' && (
               <LiveMapPanel
                 areas={areas}
+                locations={nationalAreas}
                 primary={feedPostcode}
                 radius={radius}
                 category={category}
@@ -1088,7 +1196,7 @@ export default function Dashboard() {
                           <option value="">All categories</option>
                           {CATEGORIES.map((item) => (
                             <option key={item} value={item}>
-                              {item}
+                              {categoryMeta(item).label}
                             </option>
                           ))}
                         </select>
@@ -1170,7 +1278,7 @@ export default function Dashboard() {
                   <>
                     <PanelError error={errors.feed} onRetry={fetchFeed} />
                     {loading.feed && !loaded.feed ? (
-                      <Skeleton label="Loading the local feed" />
+                      <Skeleton label="Loading the national feed" />
                     ) : items.length ? (
                       items.map(card)
                     ) : errors.feed ? null : (
@@ -1185,35 +1293,24 @@ export default function Dashboard() {
                 <div>
                   <h2 className="text-xl font-bold">What did you observe?</h2>
                   <p className="mt-2 text-sm text-ink-soft">
-                    Find the building-level postcode first by entry, current
-                    location, or map link. Your report starts as unverified.
-                    Avoid names, private addresses, or speculation.
+                    Tell neighbours what you saw. Pick your state and LGA first;
+                    add a postcode only if you know it. Avoid names, private
+                    addresses, or speculation.
                   </p>
                 </div>
-                <PostcodeFinder
-                  value={reportPostcode}
-                  onChange={setReportPostcode}
-                  label="Primary report location"
+                <LocationSetup
+                  title="Where did it happen?"
+                  description="Choose the state and LGA for this report. Your public preview only shows an approximate area."
+                  areas={nationalAreas}
+                  onAreasChange={setNationalAreas}
+                  postcode={reportPostcode}
+                  onPostcodeChange={setReportPostcode}
+                  postcodeLabel="Make this report more precise"
                 />
-                <AreaMultiSelect
-                  value={areas}
-                  onChange={changeAreas}
-                  label="Fallback report areas"
+                <CategoryPicker
+                  value={form.category}
+                  onChange={(value) => setForm({ ...form, category: value })}
                 />
-                <label className="block text-sm font-bold">
-                  Incident category
-                  <select
-                    className={`${field} mt-2`}
-                    value={form.category}
-                    onChange={(e) =>
-                      setForm({ ...form, category: e.target.value })
-                    }
-                  >
-                    {CATEGORIES.map((c) => (
-                      <option key={c}>{c}</option>
-                    ))}
-                  </select>
-                </label>
                 <label className="block text-sm font-bold">
                   Description
                   <textarea
@@ -1225,7 +1322,7 @@ export default function Dashboard() {
                     onChange={(e) =>
                       setForm({ ...form, description: e.target.value })
                     }
-                    placeholder="For example: Slow-moving traffic near the Yaba bus stop after heavy rain."
+                    placeholder="For example: Slow-moving traffic near the market gate after heavy rain."
                   />
                 </label>
                 <label className="block text-sm font-bold">
@@ -1244,8 +1341,11 @@ export default function Dashboard() {
                 </label>
                 <div className="rounded-xl bg-primary-soft p-4 text-sm">
                   Public preview:{' '}
-                  {reportPostcode?.area || areas.join(', ')} | approximate
-                  location | {form.category} | Unverified
+                  {reportPostcode?.area ||
+                    nationalAreas.map((item) => item.lgaName).join(', ') ||
+                    areas.join(', ') ||
+                    'Nigeria'}{' '}
+                  | approximate location | {categoryMeta(form.category).label} | Unverified
                 </div>
                 <button disabled={busy} className="btn-primary">
                   {busy ? 'Saving...' : 'Publish report'}
@@ -1255,6 +1355,7 @@ export default function Dashboard() {
             {tab === 'SOS' && (
               <SosPanel
                 area={area}
+                location={nationalAreas.find(hasResolvedPoint)}
                 profile={profile}
                 focusSosId={focusSosId}
               />
@@ -1262,6 +1363,7 @@ export default function Dashboard() {
             {tab === 'Community' && (
               <CommunityPanel
                 area={area}
+                location={nationalAreas.find(hasResolvedPoint)}
                 profile={profile}
                 onProfileChanged={reload}
               />
@@ -1274,15 +1376,16 @@ export default function Dashboard() {
             )}
             {tab === 'Notifications' && (
               <div className={panel}>
-                <h2 className="text-xl font-bold">Your local inbox</h2>
+                <h2 className="text-xl font-bold">Your inbox</h2>
                 <PhoneNotifications />
                 <p className="mt-2 text-sm text-ink-soft">
-                  New reports matching your saved postcode area or fallback areas, radius and categories.
-                  Updates appear every 20 seconds or when you refresh.
+                  New reports matching your saved state/LGA, postcode, radius
+                  and categories. Updates appear every 20 seconds or when you
+                  refresh.
                 </p>
                 <PanelError error={errors.inbox} onRetry={fetchInbox} />
                 {loading.inbox && !loaded.inbox ? (
-                  <Skeleton label="Loading local notifications" />
+                  <Skeleton label="Loading notifications" />
                 ) : (
                   <>
                     {loading.inbox && loaded.inbox && (
@@ -1356,38 +1459,37 @@ export default function Dashboard() {
                 <h2 className="text-xl font-bold">Notification preferences</h2>
                 <PhoneNotifications />
                 <p className="text-sm text-ink-soft">
-                  Choose the postcode location, radius and categories used for
-                  new alerts. Selected areas are a fallback when NIPOST cannot
-                  resolve a point.
+                  Choose the state and LGA for new alerts, then set how far away
+                  those alerts should reach. A postcode is optional and only
+                  makes the area more precise.
                 </p>
-                <PostcodeFinder
-                  value={preferencesPostcode}
-                  onChange={setPreferencesPostcode}
-                  label="Primary notification location"
-                  compact
+                <LocationSetup
+                  title="Where should alerts reach you?"
+                  description="Your first LGA is the main alert area. Add up to three LGAs if you move between places."
+                  areas={nationalAreas}
+                  onAreasChange={setNationalAreas}
+                  postcode={preferencesPostcode}
+                  onPostcodeChange={setPreferencesPostcode}
+                  postcodeLabel="Refine alerts with a postcode"
                 />
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <AreaMultiSelect
-                    value={areas}
-                    onChange={changeAreas}
-                    label="Fallback notification areas"
-                  />
-                  <label className="block text-sm font-bold">
-                    Radius
-                    <select
-                      aria-label="Preference radius"
-                      className={`${field} mt-2`}
-                      value={radius}
-                      onChange={(e) => setRadius(Number(e.target.value))}
-                    >
-                      {[1, 3, 5, 10, 25].map((r) => (
-                        <option key={r} value={r}>
-                          {r} km
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                </div>
+                <label className="block text-sm font-bold">
+                  Alert radius
+                  <select
+                    aria-label="Preference radius"
+                    className={`${field} mt-2`}
+                    value={radius}
+                    onChange={(e) => setRadius(Number(e.target.value))}
+                  >
+                    {[1, 3, 5, 10, 25].map((r) => (
+                      <option key={r} value={r}>
+                        {r} km
+                      </option>
+                    ))}
+                  </select>
+                  <span className="mt-1 block text-xs font-normal text-ink-soft">
+                    Five kilometres is a good default for most neighbourhoods.
+                  </span>
+                </label>
                 <PanelError
                   error={errors.subscriptions}
                   onRetry={fetchSubscriptions}
@@ -1443,13 +1545,24 @@ export default function Dashboard() {
                   disabled={busy}
                   onClick={() =>
                     act(async () => {
+                      if (!hasNotificationArea(preferencesPostcode))
+                        throw new Error(
+                          'Select a postcode or state/LGA before saving notification preferences.',
+                        );
                       await api('/auth/profile', {
                         method: 'PUT',
-                        body: {
-                          lgas: preferencesPostcode?.lga
-                            ? [preferencesPostcode.lga, ...areas]
-                            : areas,
-                        },
+                        body: nationalAreas.length
+                          ? {
+                              nationalAreas: nationalAreas.map((item) => ({
+                                stateCode: item.stateCode,
+                                lgaId: item.lgaId,
+                              })),
+                            }
+                          : {
+                              lgas: preferencesPostcode?.lga
+                                ? [preferencesPostcode.lga, ...areas]
+                                : areas,
+                            },
                       });
                       await Promise.all(
                         subscriptions.map((s) =>
@@ -1466,13 +1579,22 @@ export default function Dashboard() {
                                       preferencesPostcode.longitude,
                                     ),
                                   }
-                                : AREAS[area]),
+                                : hasResolvedPoint(nationalAreas[0])
+                                  ? {
+                                      latitude: Number(
+                                        nationalAreas[0].latitude,
+                                      ),
+                                      longitude: Number(
+                                        nationalAreas[0].longitude,
+                                      ),
+                                    }
+                                  : legacyAreaCoordinates() || {}),
                               areas: subscriptionAreasFor(preferencesPostcode),
                             },
                           }),
                         ),
                       );
-                    }, `Saved ${preferencesPostcode?.area || areas.join(', ')} within ${radius} km for enabled notifications.`)
+                    }, `Saved ${preferencesPostcode?.area || nationalAreas.map((item) => item.lgaName).join(', ') || areas.join(', ') || 'Nigeria'} within ${radius} km for enabled notifications.`)
                   }
                 >
                   Save location and radius
@@ -1486,7 +1608,9 @@ export default function Dashboard() {
                       : {s.areaOrRadius} km around{' '}
                       {s.areas?.length
                         ? s.areas.map((a) => a.name || 'Area').join(', ')
-                        : `${Number(s.latitude || 6.5244).toFixed(2)}, ${Number(s.longitude || 3.3792).toFixed(2)}`}
+                        : hasResolvedPoint(s)
+                          ? `${Number(s.latitude).toFixed(2)}, ${Number(s.longitude).toFixed(2)}`
+                          : 'No coordinates saved'}
                     </p>
                   ))}
                 </div>
@@ -1559,12 +1683,12 @@ export default function Dashboard() {
               </dl>
             </div>
             <div className={panel}>
-              <h2 className="font-bold">Pilot scope</h2>
+              <h2 className="font-bold">National coverage</h2>
               <p className="mt-3 text-xs leading-relaxed text-ink-soft">
-                NIPOST postcode finding is the primary way to place reports,
-                feeds, and alerts. Manual multi-area selection remains a fallback
-                without location permission. Public reports show only the
-                area-level postcode. SOS alerts use demo coverage areas; no
+                Choose any of the 774 LGAs across the 36 states and FCT. A
+                postcode is optional; state and LGA selection works everywhere.
+                Public reports show only approximate area-level locations. SOS
+                alerts reach registered responders near the selected LGA; no
                 external emergency service is contacted.
               </p>
             </div>

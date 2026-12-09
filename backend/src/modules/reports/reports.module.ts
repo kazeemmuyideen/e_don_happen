@@ -4,6 +4,7 @@ import { Confirmation } from '../incidents/entities/confirmation.entity.js';
 import { IdentityModule } from '../identity/identity.module.js';
 import { NotificationsModule } from '../notifications/notifications.module.js';
 import { PostcodeModule } from '../postcode/postcode.module.js';
+import { GeographyModule } from '../geography/geography.module.js';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ReportsController } from './controllers/reports.controller.js';
@@ -20,6 +21,7 @@ import { EvidenceAsset } from './entities/evidence-asset.entity.js';
     IdentityModule,
     NotificationsModule,
     PostcodeModule,
+    GeographyModule,
     TypeOrmModule.forFeature([Report, EvidenceAsset, User, Confirmation]),
   ],
   controllers: [ReportsController, EvidenceController],

@@ -197,16 +197,16 @@ export default function PostcodeFinder({
         <p className="text-sm font-bold">{label}</p>
         <p className="text-xs text-ink-soft">
           {configured === null
-            ? 'Checking NIPOST…'
+            ? 'Checking postcode service…'
             : configured
-              ? 'Live NIPOST lookup'
-              : 'Format-only fallback'}
+              ? 'Postcode lookup available'
+              : 'Postcode lookup unavailable'}
         </p>
       </div>
       {!compact && (
         <p className="text-xs leading-relaxed text-ink-soft">
           Find an assigned postcode by building, current location, or Google Maps
-          link. Manual area selection is only a fallback.
+          link. If you do not know it, choose your state and LGA instead.
         </p>
       )}
       <div className="flex flex-wrap gap-2">
@@ -287,7 +287,7 @@ export default function PostcodeFinder({
             className={field}
             value={mapLink}
             onChange={(e) => setMapLink(e.target.value)}
-            placeholder="Paste a Google Maps link, or 6.5158, 3.3711"
+            placeholder="Paste a Google Maps link, or 9.0579, 7.4951"
             aria-label="Google Maps link"
           />
           <button className="btn-outline" disabled={busy}>

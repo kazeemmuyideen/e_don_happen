@@ -8,6 +8,7 @@ import {
   IsISO8601,
   IsString,
   MaxLength,
+  Matches,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { ReportCategory, ReportState } from '../interfaces/report.interface.js';
@@ -17,6 +18,25 @@ export class FeedQueryDto {
   @IsString()
   @MaxLength(11)
   postcode?: string;
+
+  @IsOptional()
+  @IsString()
+  @Matches(/^\d{1,2}$/, { message: 'stateCode must be an INEC state code' })
+  stateCode?: string;
+
+  @IsOptional()
+  @IsString()
+  @Matches(/^\d{1,2}-\d{1,2}$/, {
+    message: 'lgaId must be an INEC LGA code such as 25-10',
+  })
+  lgaId?: string;
+
+  @IsOptional()
+  @IsString()
+  @Matches(/^\d{1,2}-\d{1,2}-\d{1,2}$/, {
+    message: 'wardId must be an INEC ward code such as 25-10-04',
+  })
+  wardId?: string;
 
   @IsOptional()
   @Type(() => Number)

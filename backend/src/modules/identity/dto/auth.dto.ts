@@ -7,7 +7,6 @@ import {
   Matches,
   IsArray,
   ArrayMaxSize,
-  IsIn,
   IsBoolean,
   IsUUID,
   ValidateNested,
@@ -78,14 +77,34 @@ export class CompleteProfileDto {
   language?: string;
 }
 
+export class NationalAreaDto {
+  @ApiProperty({ example: '24' })
+  @IsString()
+  @Matches(/^\d{1,2}$/, { message: 'stateCode must be an INEC state code' })
+  stateCode: string;
+
+  @ApiProperty({ example: '24-11' })
+  @IsString()
+  @Matches(/^\d{1,2}-\d{1,2}$/, {
+    message: 'lgaId must be an INEC LGA code such as 24-11',
+  })
+  lgaId: string;
+}
+
 export class UpdateProfileDto {
   @IsOptional()
   @IsArray()
   @ArrayMaxSize(3)
-  @IsIn(['Yaba', 'Ikeja', 'Surulere', 'Eti-Osa', 'Lagos Island', 'Ikorodu'], {
-    each: true,
-  })
+  @IsString({ each: true })
+  @MaxLength(100, { each: true })
   lgas?: string[];
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(3)
+  @ValidateNested({ each: true })
+  @Type(() => NationalAreaDto)
+  nationalAreas?: NationalAreaDto[];
   @ApiProperty({ example: 'John Doe', required: false })
   @IsOptional()
   @IsString()

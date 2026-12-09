@@ -16,7 +16,9 @@ export default function AccordionItem({ question, children, defaultOpen = false 
         aria-controls={panelId}
         className="flex w-full items-center justify-between gap-4 py-5 text-left"
       >
-        <span className="text-base font-semibold text-ink">{question}</span>
+        <span className="min-w-0 flex-1 text-base font-semibold leading-snug text-ink">
+          {question}
+        </span>
         <svg
           viewBox="0 0 24 24"
           className={`size-5 shrink-0 text-primary-dark transition-transform duration-200 ${

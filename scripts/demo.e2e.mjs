@@ -196,6 +196,94 @@ test('frontend-facing API journey and trust boundaries', async (t) => {
     );
   });
   await t.test(
+    'national geography serves states, LGAs, wards, search and report filters',
+    async () => {
+      const stats = await call('/geography/status');
+      assert.equal(stats.status, 200);
+      assert.deepEqual(
+        { states: stats.data.states, lgas: stats.data.lgas, wards: stats.data.wards },
+        { states: 37, lgas: 774, wards: 8809 },
+      );
+
+      const states = await call('/geography/states');
+      assert.equal(states.status, 200);
+      assert.equal(states.data.length, 37);
+      const lagos = states.data.find((state) => state.name === 'Lagos');
+      assert.ok(lagos);
+      assert.equal(lagos.lgaCount, 20);
+
+      const lgas = await call(`/geography/states/${lagos.code}/lgas`);
+      assert.equal(lgas.status, 200);
+      assert.equal(lgas.data.length, 20);
+      const mainland = lgas.data.find((lga) => lga.name === 'Lagos Mainland');
+      assert.ok(mainland);
+
+      const wards = await call(`/geography/lgas/${mainland.id}/wards`);
+      assert.equal(wards.status, 200);
+      assert.ok(wards.data.length > 0);
+
+      const search = await call('/geography/search?q=ikeja&limit=5');
+      assert.equal(search.status, 200);
+      assert.equal(search.data[0].type, 'lga');
+      assert.equal(search.data[0].name, 'Ikeja');
+
+      const created = await call('/reports', {
+        token: author.token,
+        method: 'POST',
+        body: {
+          category: 'traffic',
+          description: 'Integration test: national LGA tagging.',
+          location: {
+            ...location,
+            stateCode: lagos.code,
+            lgaId: mainland.id,
+          },
+        },
+      });
+      assert.equal(created.status, 201, JSON.stringify(created.data));
+      assert.equal(created.data.stateCode, lagos.code);
+      assert.equal(created.data.lgaId, mainland.id);
+      assert.equal(created.data.lgaName, 'Lagos Mainland');
+
+      const filtered = await call(`/reports?lgaId=${mainland.id}&limit=20`);
+      assert.equal(filtered.status, 200);
+      assert.ok(filtered.data.some((item) => item.id === created.data.id));
+
+      const abia = states.data.find((state) => state.name === 'Abia');
+      assert.ok(abia);
+      assert.equal(
+        (await call(`/reports?stateCode=${Number(abia.code)}&limit=20`)).status,
+        200,
+      );
+      const compactLgaId = lgas.data[0].id.split('-').map(Number).join('-');
+      assert.equal(
+        (await call(`/reports/map-points?lgaId=${compactLgaId}`)).status,
+        200,
+      );
+      assert.equal((await call('/reports?limit=5')).status, 200);
+      assert.equal((await call('/reports/map-points?limit=5')).status, 200);
+
+      assert.equal(
+        (
+          await call('/reports', {
+            token: author.token,
+            method: 'POST',
+            body: {
+              category: 'traffic',
+              description: 'Integration test: mismatched national geography.',
+              location: {
+                ...location,
+                stateCode: '01',
+                lgaId: mainland.id,
+              },
+            },
+          })
+        ).status,
+        400,
+      );
+    },
+  );
+  await t.test(
     'Web Push configuration is authenticated and never returns the private key',
     async () => {
       assert.equal((await call('/notifications/push/config')).status, 401);

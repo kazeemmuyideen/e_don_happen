@@ -47,6 +47,37 @@ export class LocationDto {
   areaName?: string;
 
   @ApiPropertyOptional({
+    example: '25',
+    description: 'INEC state code from the geography API',
+  })
+  @IsOptional()
+  @IsString()
+  @Matches(/^\d{1,2}$/, { message: 'stateCode must be an INEC state code' })
+  stateCode?: string;
+
+  @ApiPropertyOptional({
+    example: '25-10',
+    description: 'INEC LGA code from the geography API',
+  })
+  @IsOptional()
+  @IsString()
+  @Matches(/^\d{1,2}-\d{1,2}$/, {
+    message: 'lgaId must be an INEC LGA code such as 25-10',
+  })
+  lgaId?: string;
+
+  @ApiPropertyOptional({
+    example: '25-10-04',
+    description: 'INEC ward code from the geography API',
+  })
+  @IsOptional()
+  @IsString()
+  @Matches(/^\d{1,2}-\d{1,2}-\d{1,2}$/, {
+    message: 'wardId must be an INEC ward code such as 25-10-04',
+  })
+  wardId?: string;
+
+  @ApiPropertyOptional({
     example: 'EK-01-A03-FK-01',
     description:
       'NIPOST alphanumeric postcode (state, LGA, district, area, building). Separators and case are optional.',

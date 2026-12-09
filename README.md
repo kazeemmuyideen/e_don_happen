@@ -1,12 +1,12 @@
 # E don happen
 
-A postcode-first community incident reporting application for Nigeria. Residents find an official NIPOST postcode by code, current location, or map link; publish observations; confirm or dispute nearby reports; manage alert subscriptions; and receive in-app and optional browser push notifications. Manual area selection remains a fallback. Moderators review reports and record reasons for decisions. The backend domain is named **Neighbourhood Signal**.
+A postcode-first, nationwide community incident reporting application for Nigeria. Residents find an official NIPOST postcode by code, current location, or map link; select any INEC state/LGA; publish observations; confirm or dispute nearby reports; manage alert subscriptions; and receive in-app and optional browser push notifications. Manual national area selection remains a fallback when no postcode is resolved. Moderators review reports and record reasons for decisions. The backend domain is named **Neighbourhood Signal**.
 
 ## Project status
 
 The integrated application is a functional development prototype, not a production release. The behavior and configuration sections here and in the development guide describe the current working tree. The guide's source-symbol appendix still links to [historical snapshot `09db39d`](https://github.com/johdanike/group_9b/tree/09db39de1b8b761a369135badbb0802e9f730f99) on `demo/pitch-integration`; those links are archival, not a description of current code. This documentation can be merged independently; its presence on `main` does not imply that the integrated runtime has been merged there.
 
-Implemented: WhatsApp or SMS OTP with backend-canonical phone normalization, JWT sessions with rotated/revocable refresh tokens and server-side logout, postcode-first reporting with NIPOST lookup/autocomplete/reverse-geocoding and area-level public display, persistent geospatial reports, independent community votes, moderator review and appeals, contributor history badges, category/radius subscriptions with per-category preferences and saved postcode places, inbox notifications, scanned image evidence with local/S3 storage, communities and responders, SOS fan-out with acknowledgement and in-app escalation, explicit emergency-SMS consent, incident grouping/verification, subscription billing with payment capture, moderator analytics and queue filters, cursor-paginated personal report history with category/status filters, account data export and anonymizing deletion, automatic stale-report sweeps, WhatsApp HELP/STATUS/STOP/START/LANG commands, a health/readiness endpoint, fail-closed production startup validation, structured redacted request/error logs, security headers, request IDs, Redis-backed IP/user/device/OTP rate limiting, admin-only metrics, production container definitions, and an installable PWA with opt-in Web Push, install prompt, and offline/queue status. Console OTP, demo payments, passthrough scanning, and disabled external dispatch are development/test paths; production startup rejects the demo and insecure settings.
+Implemented: WhatsApp or SMS OTP with backend-canonical phone normalization, JWT sessions with rotated/revocable refresh tokens and server-side logout, postcode-first reporting with NIPOST lookup/autocomplete/reverse-geocoding and area-level public display, nationwide INEC state/LGA/ward geography with search plus national feed/map filters, persistent geospatial reports, independent community votes, moderator review and appeals, contributor history badges, category/radius subscriptions with per-category preferences and saved postcode places, inbox notifications, scanned image evidence with local/S3 storage, communities and responders, SOS fan-out with acknowledgement and in-app escalation, explicit emergency-SMS consent, incident grouping/verification, subscription billing with payment capture, moderator analytics and queue filters, cursor-paginated personal report history with category/status filters, account data export and anonymizing deletion, automatic stale-report sweeps, WhatsApp HELP/STATUS/STOP/START/LANG commands, a health/readiness endpoint, fail-closed production startup validation, structured redacted request/error logs, security headers, request IDs, Redis-backed IP/user/device/OTP rate limiting, admin-only metrics, production container definitions, and an installable PWA with opt-in Web Push, install prompt, and offline/queue status. Console OTP, demo payments, passthrough scanning, and disabled external dispatch are development/test paths; production startup rejects the demo and insecure settings.
 
 ## Technology
 
@@ -18,6 +18,10 @@ Implemented: WhatsApp or SMS OTP with backend-canonical phone normalization, JWT
 | Infrastructure | Redis 7, Docker Compose, optional Cloudflare temporary tunnel |
 | PWA | vite-plugin-pwa, Workbox, service worker, encrypted Web Push/VAPID |
 | Validation | Vitest (backend and frontend), Node.js HTTP integration tests, Oxlint, TypeScript typecheck, npm audit, TypeORM migration verification |
+
+## National geography data
+
+The geography API serves a vendored dataset of 37 states, 774 LGAs, and 8,809 wards from INEC hierarchy data. State metadata comes from `@some19ice/nigeria-geo-core`, LGA coordinates come from `nigeria-lga-data` with `@some19ice` fallback, and the INEC hierarchy/wards package is `nigeria-inec-geo`; these sources are MIT-licensed. LGA/state points are approximate centroids, not official boundaries. Postcode coverage still depends on licensed NIPOST data and the configured NIPOST API; an empty `NIPOST_API_KEY` leaves format-only validation and national area fallback.
 
 ## Getting started
 
@@ -56,7 +60,7 @@ OTP delivery uses `OTP_DELIVERY_DRIVER` (falling back to `WHATSAPP_DRIVER`): `wh
 | `npm run demo:serve` | Serve built frontend and proxy the API on port 4173 |
 | `npm run demo:share` | Start an optional temporary public HTTPS tunnel |
 
-Backend-only scripts `typeorm`, `migration:generate`, `migration:run`, `migration:revert`, and `migration:show` use `backend/src/config/typeorm.datasource.ts`. The initial migration installs `postgis`/`uuid-ossp` and creates all current tables; `1794979000000-ScalabilityIndexes.ts` adds query indexes. `DEMO_MODE` schema synchronization is development-only.
+Backend-only scripts `typeorm`, `migration:generate`, `migration:run`, `migration:revert`, and `migration:show` use `backend/src/config/typeorm.datasource.ts`. The initial migration installs `postgis`/`uuid-ossp` and creates all current tables; later migrations add query indexes, subscription-area tables, and report `state_code`/`lga_id`/`ward_id` columns. `DEMO_MODE` schema synchronization is development-only.
 
 ## Mobile and PWA access
 

@@ -10,6 +10,13 @@ const STATE_COLORS = {
   unverified: '#b45309',
 };
 
+const NIGERIA_BOUNDS = {
+  minLatitude: 4.27,
+  maxLatitude: 13.89,
+  minLongitude: 2.67,
+  maxLongitude: 14.68,
+};
+
 function MapError({ error, onRetry }) {
   if (!error) return null;
   return (
@@ -29,13 +36,15 @@ function MapError({ error, onRetry }) {
   );
 }
 
-export default function LiveMapPanel({ areas = ['Yaba'], primary = null, radius = 5, category = '', onOpenReport }) {
+export default function LiveMapPanel({ areas = [], locations = [], primary = null, radius = 5, category = '', onOpenReport }) {
   const [points, setPoints] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [focus, setFocus] = useState(null);
   const [updatedAt, setUpdatedAt] = useState(null);
-  const areaKey = areas.join('|');
+  const areaKey = locations.length
+    ? locations.map((item) => item.lgaId).join('|')
+    : areas.join('|');
   const primaryPoint =
     primary &&
     Number.isFinite(Number(primary.latitude)) &&
@@ -63,14 +72,34 @@ export default function LiveMapPanel({ areas = ['Yaba'], primary = null, radius 
               ...(category ? { category } : {}),
             }),
           ]
-        : areaKey
-            .split('|')
-            .filter(Boolean)
-            .map((name) => {
-              const query = areaQuery(name, radius, category);
-              query.set('limit', '2000');
+        : locations.length
+          ? locations.map((item) => {
+              const query = new URLSearchParams({
+                latitude: String(Number(item.latitude)),
+                longitude: String(Number(item.longitude)),
+                radius: String(radius * 1000),
+                limit: '2000',
+                stateCode: item.stateCode,
+                lgaId: item.lgaId,
+                ...(category ? { category } : {}),
+              });
               return query;
-            });
+            })
+          : areaKey
+            ? areaKey
+                .split('|')
+                .filter(Boolean)
+                .map((name) => {
+                  const query = areaQuery(name, radius, category);
+                  query.set('limit', '2000');
+                  return query;
+                })
+            : [
+                new URLSearchParams({
+                  limit: '2000',
+                  ...(category ? { category } : {}),
+                }),
+              ];
       const batches = await Promise.all(
         queries.map(async (query) =>
           api(`/reports/map-points?${query}`, {
@@ -93,7 +122,7 @@ export default function LiveMapPanel({ areas = ['Yaba'], primary = null, radius 
     } finally {
       setLoading(false);
     }
-  }, [areaKey, category, primary, primaryKey, radius]);
+  }, [areaKey, category, locations, primary, primaryKey, radius]);
 
   useEffect(() => {
     void load();
@@ -101,20 +130,42 @@ export default function LiveMapPanel({ areas = ['Yaba'], primary = null, radius 
   }, [load]);
 
   const bounds = useMemo(() => {
+    const nationalCenters = locations
+      .filter(
+        (item) =>
+          Number.isFinite(Number(item.latitude)) &&
+          Number.isFinite(Number(item.longitude)),
+      )
+      .map((item) => ({
+        name: item.lgaName,
+        latitude: Number(item.latitude),
+        longitude: Number(item.longitude),
+      }));
+    const fallbackCenters = areaKey
+      .split('|')
+      .filter((name) => AREAS[name])
+      .map((name) => ({ name, ...AREAS[name] }));
     const centers = primaryPoint
       ? [primaryPoint]
-      : areaKey
-          .split('|')
-          .filter((name) => AREAS[name])
-          .map((name) => AREAS[name]);
-    const list = centers.length ? centers : [{ latitude: 6.5244, longitude: 3.3792 }];
+      : nationalCenters.length
+        ? nationalCenters
+        : fallbackCenters;
+    if (!centers.length) {
+      return {
+        ...NIGERIA_BOUNDS,
+        latitudeSpan:
+          NIGERIA_BOUNDS.maxLatitude - NIGERIA_BOUNDS.minLatitude,
+        longitudeSpan:
+          NIGERIA_BOUNDS.maxLongitude - NIGERIA_BOUNDS.minLongitude,
+      };
+    }
     const latDelta = radius / 111 + 0.02;
-    const avgLat = list.reduce((sum, point) => sum + point.latitude, 0) / list.length;
+    const avgLat = centers.reduce((sum, point) => sum + point.latitude, 0) / centers.length;
     const lonDelta = radius / (111 * Math.max(0.2, Math.cos((avgLat * Math.PI) / 180))) + 0.02;
-    const minLatitude = Math.min(...list.map((p) => p.latitude)) - latDelta;
-    const maxLatitude = Math.max(...list.map((p) => p.latitude)) + latDelta;
-    const minLongitude = Math.min(...list.map((p) => p.longitude)) - lonDelta;
-    const maxLongitude = Math.max(...list.map((p) => p.longitude)) + lonDelta;
+    const minLatitude = Math.min(...centers.map((p) => p.latitude)) - latDelta;
+    const maxLatitude = Math.max(...centers.map((p) => p.latitude)) + latDelta;
+    const minLongitude = Math.min(...centers.map((p) => p.longitude)) - lonDelta;
+    const maxLongitude = Math.max(...centers.map((p) => p.longitude)) + lonDelta;
     return {
       minLatitude,
       maxLatitude,
@@ -123,7 +174,7 @@ export default function LiveMapPanel({ areas = ['Yaba'], primary = null, radius 
       latitudeSpan: Math.max(maxLatitude - minLatitude, 0.01),
       longitudeSpan: Math.max(maxLongitude - minLongitude, 0.01),
     };
-  }, [areaKey, primaryKey, radius]);
+  }, [areaKey, locations, primaryKey, radius]);
 
   const project = useCallback(
     (latitude, longitude) => ({
@@ -156,6 +207,14 @@ export default function LiveMapPanel({ areas = ['Yaba'], primary = null, radius 
   }, [points, project]);
 
   const visibleItems = focus?.items || points.slice(0, 8);
+  const centerLabel = primaryPoint
+    ? primaryPoint.name
+    : locations.length
+      ? locations.map((item) => item.lgaName).join(', ')
+      : areas.length
+        ? areas.join(', ')
+        : 'Nigeria';
+  const hasAreaScope = Boolean(primaryPoint || locations.length || areas.length);
 
   return (
     <section className="rounded-3xl border border-ink/10 bg-white p-5 shadow-sm sm:p-6">
@@ -163,8 +222,9 @@ export default function LiveMapPanel({ areas = ['Yaba'], primary = null, radius 
         <div>
           <h2 className="text-xl font-bold">Live map</h2>
           <p className="mt-1 text-sm text-ink-soft">
-            Approximate centres around{' '}
-            {primaryPoint ? primaryPoint.name : areas.join(', ')} within {radius} km.
+            {hasAreaScope
+              ? `Approximate centres around ${centerLabel} within ${radius} km.`
+              : 'Approximate public reports across Nigeria.'}
           </p>
         </div>
         <button
@@ -218,32 +278,45 @@ export default function LiveMapPanel({ areas = ['Yaba'], primary = null, radius 
               </g>
             )}
             {!primaryPoint &&
-              areaKey
-                .split('|')
-                .filter((name) => AREAS[name])
-                .map((name) => {
-                  const position = project(AREAS[name].latitude, AREAS[name].longitude);
-                  return (
-                    <g key={name}>
-                      <circle
-                        cx={position.x}
-                        cy={position.y}
-                        r="1.4"
-                        fill="none"
-                        stroke="#1f3d2b"
-                        strokeWidth="0.4"
-                      />
-                      <text
-                        x={position.x + 1.8}
-                        y={position.y + 1.2}
-                        fill="#1f3d2b"
-                        fontSize="2.6"
-                      >
-                        {name}
-                      </text>
-                    </g>
-                  );
-                })}
+              (locations.length
+                ? locations
+                    .filter(
+                      (item) =>
+                        Number.isFinite(Number(item.latitude)) &&
+                        Number.isFinite(Number(item.longitude)),
+                    )
+                    .map((item) => ({
+                      name: item.lgaName,
+                      latitude: Number(item.latitude),
+                      longitude: Number(item.longitude),
+                    }))
+                : areaKey
+                    .split('|')
+                    .filter((name) => AREAS[name])
+                    .map((name) => ({ name, ...AREAS[name] }))
+              ).map((center, index) => {
+                const position = project(center.latitude, center.longitude);
+                return (
+                  <g key={`${center.name}-${index}`}>
+                    <circle
+                      cx={position.x}
+                      cy={position.y}
+                      r="1.4"
+                      fill="none"
+                      stroke="#1f3d2b"
+                      strokeWidth="0.4"
+                    />
+                    <text
+                      x={position.x + 1.8}
+                      y={position.y + 1.2}
+                      fill="#1f3d2b"
+                      fontSize="2.6"
+                    >
+                      {center.name}
+                    </text>
+                  </g>
+                );
+              })}
             {clusters.map((cluster, index) => (
               <g
                 key={`${cluster.x}-${cluster.y}-${index}`}
@@ -322,7 +395,7 @@ export default function LiveMapPanel({ areas = ['Yaba'], primary = null, radius 
               </ul>
             ) : (
               <p className="mt-3 text-sm text-ink-soft">
-                No reports in these areas yet.
+                No public reports in this view yet.
               </p>
             )}
           </div>

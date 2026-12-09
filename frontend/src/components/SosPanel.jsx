@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../lib/api.js';
-import { AREAS } from '../data/areas.js';
+import NationwideAreaPicker from './NationwideAreaPicker.jsx';
 
 const field =
   'w-full rounded-xl border border-ink/15 bg-white px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-primary';
@@ -36,13 +36,13 @@ function mapLink(sos) {
   return `https://www.google.com/maps?q=${coordinates[1]},${coordinates[0]}`;
 }
 
-export default function SosPanel({ area, profile, focusSosId }) {
+export default function SosPanel({ area, location, profile, focusSosId }) {
   const [mine, setMine] = useState([]);
   const [assigned, setAssigned] = useState([]);
   const [type, setType] = useState('medical');
   const [message, setMessage] = useState('');
   const [locationLabel, setLocationLabel] = useState('');
-  const [place, setPlace] = useState(area);
+  const [sosAreas, setSosAreas] = useState(location ? [location] : []);
   const [escalationEnabled, setEscalationEnabled] = useState(false);
   const [maxLevels, setMaxLevels] = useState('2');
   const [channels, setChannels] = useState('in_app');
@@ -55,8 +55,13 @@ export default function SosPanel({ area, profile, focusSosId }) {
   const focusHandled = useRef('');
 
   useEffect(() => {
-    setPlace(area);
-  }, [area]);
+    if (location) {
+      setSosAreas((current) => (current.length ? current : [location]));
+    }
+  }, [location]);
+
+  const selectedArea = sosAreas[0] || location;
+  const areaLabel = selectedArea?.lgaName || area || 'Nigeria';
 
   const load = useCallback(async () => {
     const [myRequests, dispatched] = await Promise.all([
@@ -163,11 +168,24 @@ export default function SosPanel({ area, profile, focusSosId }) {
     await run(
       'send',
       async () => {
+        if (
+          !selectedArea ||
+          !Number.isFinite(Number(selectedArea.latitude)) ||
+          !Number.isFinite(Number(selectedArea.longitude))
+        )
+          throw new Error('Select an SOS location before sending.');
         const result = await api('/sos', {
           method: 'POST',
           body: {
             incidentType: type,
-            ...AREAS[place],
+            latitude: Number(selectedArea.latitude),
+            longitude: Number(selectedArea.longitude),
+            ...(selectedArea.stateCode
+              ? {
+                  stateCode: selectedArea.stateCode,
+                  lgaId: selectedArea.lgaId,
+                }
+              : {}),
             ...(message.trim() ? { message: message.trim() } : {}),
             ...(locationLabel.trim()
               ? { locationLabel: locationLabel.trim() }
@@ -247,25 +265,18 @@ export default function SosPanel({ area, profile, focusSosId }) {
       )}
       <form onSubmit={raise} className={`${panel} space-y-4`}>
         <div>
-          <h2 className="text-xl font-bold">Raise an SOS around {place}</h2>
+          <h2 className="text-xl font-bold">Raise an SOS around {areaLabel}</h2>
           <p className="mt-2 text-sm text-ink-soft">
             Your display name, message and approximate location are shared with
             dispatched responders. Keep the message short and factual.
           </p>
         </div>
-        <label className="block text-sm font-bold">
-          Area
-          <select
-            aria-label="SOS area"
-            className={`${field} mt-2`}
-            value={place}
-            onChange={(e) => setPlace(e.target.value)}
-          >
-            {Object.keys(AREAS).map((name) => (
-              <option key={name}>{name}</option>
-            ))}
-          </select>
-        </label>
+        <NationwideAreaPicker
+          value={sosAreas}
+          onChange={setSosAreas}
+          max={1}
+          label="SOS location"
+        />
         <label className="block text-sm font-bold">
           Type of emergency
           <select

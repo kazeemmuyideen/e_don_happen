@@ -2,10 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { api, saveSession } from '../lib/api.js';
 import { restorePushForCurrentUser } from '../lib/push.js';
-import AreaMultiSelect from '../components/AreaMultiSelect.jsx';
-import PostcodeFinder from '../components/PostcodeFinder.jsx';
-import { AREAS, CATEGORIES } from '../data/areas.js';
+import LocationSetup from '../components/LocationSetup.jsx';
+import { CATEGORIES } from '../data/areas.js';
 
+const DEMO_MODE =
+  import.meta.env.DEV || import.meta.env.VITE_DEMO_MODE === 'true';
 const OTP_WINDOW_MS = 15 * 60 * 1000;
 const OTP_REQUEST_LIMIT = 3;
 const field =
@@ -44,7 +45,7 @@ export default function Auth({ register = false }) {
   const [name, setName] = useState('');
   const [consent, setConsent] = useState(false);
   const [postcode, setPostcode] = useState(null);
-  const [areas, setAreas] = useState(['Yaba']);
+  const [nationalAreas, setNationalAreas] = useState([]);
   const [otp, setOtp] = useState('');
   const [sent, setSent] = useState(false);
   const [sending, setSending] = useState(false);
@@ -91,7 +92,7 @@ export default function Auth({ register = false }) {
     setName('');
     setConsent(false);
     setPostcode(null);
-    setAreas(['Yaba']);
+    setNationalAreas([]);
     setOtp('');
     setSent(false);
     setError('');
@@ -198,6 +199,14 @@ export default function Auth({ register = false }) {
           postcode &&
           Number.isFinite(Number(postcode.latitude)) &&
           Number.isFinite(Number(postcode.longitude));
+        const fallbackAreas = nationalAreas.map((area) => ({
+          name: area.lgaName,
+          latitude: Number(area.latitude),
+          longitude: Number(area.longitude),
+          areaOrRadius: 5,
+          stateCode: area.stateCode,
+          lgaId: area.lgaId,
+        }));
         const subscriptionAreas = [
           ...(resolvedPoint
             ? [
@@ -210,11 +219,7 @@ export default function Auth({ register = false }) {
                 },
               ]
             : []),
-          ...(areas.length ? areas : ['Yaba']).map((name) => ({
-            ...AREAS[name],
-            name,
-            areaOrRadius: 5,
-          })),
+          ...fallbackAreas,
         ];
         await api(
           '/auth/profile',
@@ -222,36 +227,53 @@ export default function Auth({ register = false }) {
             method: 'PUT',
             body: {
               displayName: name.trim(),
-              lgas: postcode?.lga ? [postcode.lga, ...areas] : areas,
+              ...(nationalAreas.length
+                ? {
+                    nationalAreas: nationalAreas.map((area) => ({
+                      stateCode: area.stateCode,
+                      lgaId: area.lgaId,
+                    })),
+                  }
+                : postcode?.lga
+                  ? { lgas: [postcode.lga] }
+                  : {}),
             },
             ...auth,
           },
           false,
         );
-        await Promise.all(
-          CATEGORIES.map((category) =>
-            api(
-              '/notifications/subscriptions',
-              {
-                method: 'POST',
-                body: {
-                  category,
-                  areaOrRadius: 5,
-                  ...(resolvedPoint
-                    ? {
-                        latitude: Number(postcode.latitude),
-                        longitude: Number(postcode.longitude),
-                      }
-                    : AREAS[areas[0] || 'Yaba']),
-                  areas: subscriptionAreas,
-                  priorityThreshold: 'normal',
+        const subscriptionCoordinates = resolvedPoint
+          ? {
+              latitude: Number(postcode.latitude),
+              longitude: Number(postcode.longitude),
+            }
+          : nationalAreas[0]
+            ? {
+                latitude: Number(nationalAreas[0].latitude),
+                longitude: Number(nationalAreas[0].longitude),
+              }
+            : null;
+        if (subscriptionAreas.length && subscriptionCoordinates) {
+          await Promise.all(
+            CATEGORIES.map((category) =>
+              api(
+                '/notifications/subscriptions',
+                {
+                  method: 'POST',
+                  body: {
+                    category,
+                    areaOrRadius: 5,
+                    ...subscriptionCoordinates,
+                    areas: subscriptionAreas,
+                    priorityThreshold: 'normal',
+                  },
+                  ...auth,
                 },
-                ...auth,
-              },
-              false,
+                false,
+              ),
             ),
-          ),
-        );
+          );
+        }
       }
       saveSession(result);
       await restorePushForCurrentUser().catch(() => {});
@@ -283,15 +305,16 @@ export default function Auth({ register = false }) {
     <section className="bg-primary-soft py-14 sm:py-20">
       <div className="container-app max-w-lg">
         <p className="text-sm font-bold text-primary-dark">
-          E don happen · Lagos pilot
+          E don happen · Nigeria
         </p>
         <h1 className="mt-3 text-4xl font-extrabold">
           {register ? 'Join your neighbourhood' : 'Welcome back'}
         </h1>
         <p className="mt-3 text-ink-soft">
-          Phone verification connects you to the real local feed.
+          Verify your phone, choose your area, and see what neighbours are
+          reporting.
         </p>
-        {!register && (
+        {DEMO_MODE && !register && (
           <div className="mt-5 flex flex-wrap gap-2">
             {[
               ['Ada', '1'],
@@ -346,16 +369,14 @@ export default function Auth({ register = false }) {
                       </p>
                     )}
                   </label>
-                  <PostcodeFinder
-                    value={postcode}
-                    onChange={setPostcode}
-                    label="Your primary postcode location"
-                    compact
-                  />
-                  <AreaMultiSelect
-                    value={areas}
-                    onChange={setAreas}
-                    label="Fallback areas"
+                  <LocationSetup
+                    title="Your area (optional)"
+                    description="Choose your state and LGA to make your feed useful from day one. You can skip this and set it later. A postcode is optional."
+                    areas={nationalAreas}
+                    onAreasChange={setNationalAreas}
+                    postcode={postcode}
+                    onPostcodeChange={setPostcode}
+                    postcodeLabel="Add a postcode for precision"
                   />
                 </>
               )}
@@ -408,8 +429,8 @@ export default function Auth({ register = false }) {
                       errors.consent ? 'auth-consent-error' : undefined
                     }
                   />
-                  I understand this is a local demonstration. Reports are community
-                  observations and are not guaranteed facts.
+                  I understand reports are community observations. They are not
+                  official facts and E don happen does not send emergency help.
                   {errors.consent && (
                     <span
                       id="auth-consent-error"

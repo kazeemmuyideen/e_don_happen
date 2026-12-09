@@ -4,7 +4,7 @@ import sharp from 'sharp'
 
 const PUBLIC = new URL('../public/', import.meta.url).pathname
 
-const GREEN = '#12D900'
+const GREEN = '#19B84B'
 const INK = '#303234'
 
 const svg = (size, { rounded = false } = {}) => {

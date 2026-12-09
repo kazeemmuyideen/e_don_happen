@@ -53,8 +53,8 @@ export default function Footer() {
           <div>
             <Logo className="brightness-0 invert" />
             <p className="mt-4 max-w-xs text-sm leading-relaxed text-white/60">
-              Get notified when something happens at your location. E don happen
-              — your location-based notification companion.
+              Community reports from your street, market and commute. Built for
+              all 36 states and the FCT.
             </p>
             <div className="mt-5 flex gap-3">
               {SOCIALS.map((social) => (
