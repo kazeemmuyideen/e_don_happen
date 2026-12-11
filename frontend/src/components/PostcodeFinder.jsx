@@ -231,11 +231,14 @@ export default function PostcodeFinder({
       </div>
 
       {mode === 'postcode' && (
-        <form onSubmit={findFromPostcode} className="relative space-y-2">
+        <div className="relative space-y-2">
           <input
             className={`${field} font-mono uppercase`}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') void findFromPostcode(event);
+            }}
             placeholder="EK 01 A03 FK 01"
             pattern={POSTCODE_INPUT_PATTERN}
             title="Five-segment NIPOST postcode"
@@ -259,10 +262,15 @@ export default function PostcodeFinder({
               ))}
             </ul>
           )}
-          <button type="submit" className="btn-outline" disabled={busy}>
+          <button
+            type="button"
+            className="btn-outline"
+            disabled={busy}
+            onClick={() => void findFromPostcode()}
+          >
             {busy ? 'Finding…' : 'Find postcode'}
           </button>
-        </form>
+        </div>
       )}
 
       {mode === 'location' && (
@@ -282,18 +290,26 @@ export default function PostcodeFinder({
       )}
 
       {mode === 'link' && (
-        <form onSubmit={findFromLink} className="space-y-2">
+        <div className="space-y-2">
           <input
             className={field}
             value={mapLink}
             onChange={(e) => setMapLink(e.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') void findFromLink(event);
+            }}
             placeholder="Paste a Google Maps link, or 9.0579, 7.4951"
             aria-label="Google Maps link"
           />
-          <button className="btn-outline" disabled={busy}>
+          <button
+            type="button"
+            className="btn-outline"
+            disabled={busy}
+            onClick={() => void findFromLink({ preventDefault() {} })}
+          >
             {busy ? 'Resolving…' : 'Resolve map link'}
           </button>
-        </form>
+        </div>
       )}
 
       {error && (
