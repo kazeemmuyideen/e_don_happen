@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api } from '../lib/api.js';
 import { formatTimestamp } from '../lib/format.js';
 import { formatPostcodeArea } from '../lib/postcode.js';
+import { shareReport } from '../lib/share.js';
 import { STATUS_HELP } from '../data/areas.js';
 import ReasonTemplates from './ReasonTemplates.jsx';
 import StatusBadge from './StatusBadge.jsx';
@@ -48,6 +49,7 @@ export default function ReportDetailPanel({
   const [reason, setReason] = useState('');
   const [reasonError, setReasonError] = useState('');
   const [pending, setPending] = useState(null);
+  const [shareMessage, setShareMessage] = useState('');
 
   const load = useCallback(async () => {
     const [assets, history] = await Promise.all([
@@ -99,6 +101,23 @@ export default function ReportDetailPanel({
     }
   }
 
+  async function handleShare() {
+    try {
+      const result = await shareReport(report);
+      setShareMessage(
+        result === 'copied'
+          ? 'Report link copied.'
+          : result === 'shared'
+            ? 'Report shared.'
+            : '',
+      );
+    } catch (error) {
+      setShareMessage(
+        error instanceof Error ? error.message : 'Could not share this report.',
+      );
+    }
+  }
+
   function canMark(newState) {
     if (busy || pending || !moderator || report.reporterId === profile?.id)
       return false;
@@ -120,10 +139,29 @@ export default function ReportDetailPanel({
         <h2 id="report-detail-heading" className="font-bold">
           Report detail
         </h2>
-        <button type="button" onClick={onClose} className="text-sm underline">
-          Close detail
-        </button>
+        <div className="flex items-center gap-4">
+          <button
+            type="button"
+            onClick={() => void handleShare()}
+            disabled={busy}
+            className="text-sm font-semibold underline disabled:opacity-50"
+          >
+            Share report
+          </button>
+          <button type="button" onClick={onClose} className="text-sm underline">
+            Close detail
+          </button>
+        </div>
       </div>
+      {shareMessage && (
+        <p
+          role="status"
+          aria-live="polite"
+          className="px-2 text-xs font-semibold text-primary-dark"
+        >
+          {shareMessage}
+        </p>
+      )}
       {loading && (
         <p role="status" className="px-3 text-xs text-ink-soft">
           Updating report…
