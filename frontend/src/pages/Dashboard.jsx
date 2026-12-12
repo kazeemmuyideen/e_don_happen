@@ -33,6 +33,7 @@ import {
   saveSavedPlace,
 } from '../lib/savedPlaces.js';
 import { formatTimestamp as when } from '../lib/format.js';
+import { reportSubscription } from '../lib/reportAlerts.js';
 import {
   AREAS,
   CATEGORIES,
@@ -779,6 +780,18 @@ export default function Dashboard() {
     }, `Report marked ${newState}. An audit record was saved.`);
   }
 
+  async function subscribeFromReport(report) {
+    await act(
+      async () => {
+        await api('/notifications/subscriptions', {
+          method: 'POST',
+          body: reportSubscription(report),
+        });
+      },
+      `Alerts enabled for ${report.category} around ${report.areaName || 'this area'}.`,
+    );
+  }
+
   async function toggleCategory(cat) {
     const existing = subscriptions.some((s) => s.category === cat);
     await act(
@@ -1140,6 +1153,7 @@ export default function Dashboard() {
                 onModerate={(state, moderationReason) =>
                   moderate(selected, state, moderationReason)
                 }
+                onSubscribe={subscribeFromReport}
               >
                 {card(selected)}
                 <EvidencePanel

@@ -42,6 +42,7 @@ export default function ReportDetailPanel({
   onRetry,
   onClose,
   onModerate,
+  onSubscribe,
   children,
 }) {
   const [evidence, setEvidence] = useState(null);
@@ -216,6 +217,27 @@ export default function ReportDetailPanel({
       </p>
       {STATUS_HELP[report.state] && (
         <p className="px-3 text-xs text-ink-soft">{STATUS_HELP[report.state]}</p>
+      )}
+      {onSubscribe && report.category && report.coordinates?.coordinates && (
+        <div className="mx-2 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/40 bg-primary-soft p-3">
+          <div>
+            <p className="text-sm font-semibold capitalize">
+              Get {report.category} alerts around {report.areaName || 'this area'}
+            </p>
+            <p className="mt-1 text-xs text-ink-soft">
+              A 5 km radius based on this report. You can adjust it later in
+              Preferences.
+            </p>
+          </div>
+          <button
+            type="button"
+            className="btn-outline bg-white"
+            disabled={busy}
+            onClick={() => onSubscribe(report)}
+          >
+            Alert me
+          </button>
+        </div>
       )}
       {children}
       <div className={`${panel} space-y-2`}>
