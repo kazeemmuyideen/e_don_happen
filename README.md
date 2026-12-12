@@ -49,7 +49,9 @@ OTP delivery uses `OTP_DELIVERY_DRIVER` (falling back to `WHATSAPP_DRIVER`): `wh
 
 A super admin sees an **Admin** tab in the dashboard. It searches users by display name or phone, filters by role and account status, pages through results, and shows totals for all users, the last seven days, and role/status groups. Selecting an account opens its ID, restriction reason and date, community, saved INEC areas, activity counts, five most recent reports, and ten most recent audit entries. The page can suspend or ban an account with an optional reason, reactivate it, or promote an account to moderator through the existing guarded auth routes. The UI does not offer actions against the signed-in admin or repeated promotion of existing moderators/super admins.
 
-The underlying API is super-admin-only: `GET /api/admin/users` (search/filter/paginate), `GET /api/admin/users/summary`, and `GET /api/admin/users/:id`. List responses omit internal metadata and privacy settings. The demo account `+2348000000005` (Kemi) is the local super admin; there is no production super-admin bootstrap, so provision the first production administrator deliberately.
+The underlying API is super-admin-only: `GET /api/admin/users` (search/filter/paginate), `GET /api/admin/users/summary`, and `GET /api/admin/users/:id`. List responses omit internal metadata and privacy settings. Suspend/ban actions revoke refresh sessions and record an audit entry; reactivation and role assignment also record audit entries.
+
+The demo account `+2348000000005` (Kemi) is the local super admin. There is no production super-admin bootstrap endpoint. To provision the first production super admin, have the person sign in normally, then run a controlled database update (for example `UPDATE users SET role = 'super_admin' WHERE phone = '+234...'`) and confirm access before granting further admin actions.
 
 ## Commands
 
