@@ -1151,6 +1151,9 @@ test('community safety, SOS, evidence, incidents, billing and analytics', async 
       assert.equal(detail.data.phone, resident.phone);
       assert.ok(detail.data.totalReports >= 0);
       assert.ok(detail.data.notificationSubscriptions >= 0);
+      assert.ok(Array.isArray(detail.data.auditHistory));
+      assert.ok(Array.isArray(detail.data.recentReports));
+      assert.equal(detail.data.restriction, null);
       assert.equal(detail.data.metadata, undefined);
       assert.equal(detail.data.privacySettings, undefined);
     },

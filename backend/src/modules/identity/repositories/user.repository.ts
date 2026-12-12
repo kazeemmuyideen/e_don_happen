@@ -3,6 +3,7 @@ import { NotificationSubscription } from '../../notifications/entities/notificat
 import { Confirmation } from '../../incidents/entities/confirmation.entity.js';
 import { SOSRequest } from '../../sos/entities/sos-request.entity.js';
 import { Community } from '../../community/entities/community.entity.js';
+import { AuditLog } from '../../analytics/entities/audit-log.entity.js';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -156,25 +157,39 @@ export class UserRepository {
     };
   }
 
-  async adminDetailCounts(id: string) {
+  async adminDetailCounts(user: User) {
     const manager = this.userRepository.manager;
-    const user = await this.findByIdOrFail(id);
+    const id = user.id;
     const [
       verifiedReports,
       totalReports,
       notificationSubscriptions,
       confirmations,
       sosRequests,
+      community,
+      auditRows,
+      reportRows,
     ] = await Promise.all([
       manager.countBy(Report, { reporterId: id, state: 'verified' }),
       manager.countBy(Report, { reporterId: id }),
       manager.countBy(NotificationSubscription, { userId: id }),
       manager.countBy(Confirmation, { userId: id }),
       manager.countBy(SOSRequest, { requesterId: id }),
+      user.communityId
+        ? manager.findOne(Community, { where: { id: user.communityId } })
+        : Promise.resolve(null),
+      manager.find(AuditLog, {
+        where: [{ targetId: id }, { actorId: id }],
+        relations: { actor: true },
+        order: { timestamp: 'DESC' },
+        take: 10,
+      }),
+      manager.find(Report, {
+        where: { reporterId: id },
+        order: { submittedAt: 'DESC' },
+        take: 5,
+      }),
     ]);
-    const community = user.communityId
-      ? await manager.findOne(Community, { where: { id: user.communityId } })
-      : null;
 
     return {
       verifiedReports,
@@ -190,6 +205,26 @@ export class UserRepository {
             plan: community.plan,
           }
         : null,
+      auditHistory: auditRows.map((row) => ({
+        id: row.id,
+        action: row.action,
+        actorId: row.actorId,
+        actorName: row.actor?.displayName || null,
+        targetId: row.targetId,
+        reason: row.reason,
+        timestamp: row.timestamp,
+      })),
+      recentReports: reportRows.map((report) => ({
+        id: report.id,
+        category: report.category,
+        state: report.state,
+        submittedAt: report.submittedAt,
+        stateCode: report.stateCode,
+        lgaId: report.lgaId,
+        wardId: report.wardId,
+        areaName: report.metadata?.areaName || null,
+        description: report.description?.slice(0, 160) || '',
+      })),
     };
   }
 

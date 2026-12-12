@@ -77,8 +77,17 @@ describe('AdminUsersService', () => {
     });
   });
 
-  it('returns account detail with activity counts', async () => {
-    users.findByIdOrFail.mockResolvedValue(user);
+  it('returns account detail with restrictions, audit history and reports', async () => {
+    const suspended = {
+      ...user,
+      accountStatus: AccountStatus.SUSPENDED,
+      metadata: {
+        ...user.metadata,
+        suspensionReason: 'Repeated spam',
+        suspendedAt: '2026-01-04T00:00:00.000Z',
+      },
+    };
+    users.findByIdOrFail.mockResolvedValue(suspended);
     users.adminDetailCounts.mockResolvedValue({
       verifiedReports: 10,
       totalReports: 12,
@@ -91,10 +100,31 @@ describe('AdminUsersService', () => {
         status: 'active',
         plan: 'standard',
       },
+      auditHistory: [
+        {
+          id: 'audit-1',
+          action: 'identity.suspend',
+          actorId: 'admin-1',
+          actorName: 'Kemi Admin',
+          targetId: user.id,
+          reason: 'Repeated spam',
+          timestamp: '2026-01-04T00:00:00.000Z',
+        },
+      ],
+      recentReports: [
+        {
+          id: 'report-1',
+          category: 'traffic',
+          state: 'unverified',
+          submittedAt: '2026-01-03T00:00:00.000Z',
+          description: 'Slow traffic',
+        },
+      ],
     });
 
     const result = await service.findOne(user.id);
 
+    expect(users.adminDetailCounts).toHaveBeenCalledWith(suspended);
     expect(result).toMatchObject({
       id: user.id,
       trustedContributor: true,
@@ -105,6 +135,12 @@ describe('AdminUsersService', () => {
       confirmations: 3,
       sosRequests: 1,
       community: { name: 'Yaba' },
+      restriction: {
+        reason: 'Repeated spam',
+        since: '2026-01-04T00:00:00.000Z',
+      },
+      auditHistory: [{ action: 'identity.suspend' }],
+      recentReports: [{ id: 'report-1' }],
     });
     expect(result).not.toHaveProperty('metadata');
     expect(result).not.toHaveProperty('privacySettings');

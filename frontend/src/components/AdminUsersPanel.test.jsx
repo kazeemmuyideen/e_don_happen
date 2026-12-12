@@ -51,13 +51,33 @@ const detail = {
   confirmations: 3,
   sosRequests: 1,
   community: null,
+  restriction: null,
+  auditHistory: [
+    {
+      id: "audit-1",
+      action: "identity.suspend",
+      actorName: "Kemi Admin",
+      timestamp: "2026-01-04T00:00:00Z",
+      reason: "Repeated spam",
+    },
+  ],
+  recentReports: [
+    {
+      id: "report-1",
+      category: "traffic",
+      state: "unverified",
+      submittedAt: "2026-01-03T00:00:00Z",
+      areaName: "Yaba",
+      description: "Slow traffic near the market",
+    },
+  ],
 };
 
-function mockApi() {
+function mockApi(result = detail) {
   api.mockImplementation((path, options) => {
     if (path === "/admin/users/summary") return Promise.resolve(summary);
     if (path.startsWith("/admin/users?")) return Promise.resolve(list);
-    if (path === "/admin/users/u1") return Promise.resolve(detail);
+    if (path === "/admin/users/u1") return Promise.resolve(result);
     if (path === "/auth/suspend") return Promise.resolve({});
     throw new Error(`Unexpected request: ${path} ${options?.method || "GET"}`);
   });
@@ -89,7 +109,42 @@ describe("AdminUsersPanel", () => {
     expect(screen.getByText("Verified reports")).toBeInTheDocument();
     expect(screen.getByText("4")).toBeInTheDocument();
     expect(screen.getAllByText("Ikeja").length).toBeGreaterThan(0);
+    expect(screen.getByText("u1")).toBeInTheDocument();
+    expect(screen.getByText("Recent reports")).toBeInTheDocument();
+    expect(
+      screen.getByText("Slow traffic near the market"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Account history")).toBeInTheDocument();
+    expect(screen.getByText(/Kemi Admin/)).toBeInTheDocument();
     expect(screen.queryByText("metadata")).not.toBeInTheDocument();
+  });
+
+  it("shows restriction reason and date", async () => {
+    mockApi({
+      ...detail,
+      accountStatus: "suspended",
+      restriction: {
+        reason: "Repeated spam",
+        since: "2026-01-04T00:00:00Z",
+      },
+      auditHistory: [],
+    });
+    const user = userEvent.setup();
+    render(
+      <AdminUsersPanel profile={{ id: "admin-1", role: "super_admin" }} />,
+    );
+
+    await screen.findByText("Ada Demo");
+    await user.click(screen.getByRole("button", { name: /ada demo/i }));
+
+    expect(await screen.findByText(/suspended since/i)).toBeInTheDocument();
+    expect(screen.getByText("Repeated spam")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /reactivate account/i }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /suspend account/i }),
+    ).not.toBeInTheDocument();
   });
 
   it("sends search, filters, and account actions to the API", async () => {

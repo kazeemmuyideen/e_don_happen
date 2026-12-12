@@ -106,13 +106,15 @@ function UserRow({ user, selected, onSelect }) {
   );
 }
 
-function DetailField({ label, value }) {
+function DetailField({ label, value, mono = false }) {
   return (
     <div>
       <dt className="text-xs font-bold uppercase tracking-wider text-ink-soft">
         {label}
       </dt>
-      <dd className="mt-0.5 break-words text-sm font-semibold">
+      <dd
+        className={`mt-0.5 break-words text-sm font-semibold ${mono ? "font-mono text-xs" : ""}`}
+      >
         {value || "—"}
       </dd>
     </div>
@@ -191,9 +193,21 @@ function UserDetail({
             This is your account.
           </p>
         )}
+        {detail.restriction && (
+          <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+            <p className="font-bold capitalize">
+              {statusLabel(detail.accountStatus)} since{" "}
+              {formatTimestamp(detail.restriction.since)}
+            </p>
+            <p className="mt-1">
+              {detail.restriction.reason || "No reason was recorded."}
+            </p>
+          </div>
+        )}
       </div>
 
       <dl className="grid gap-3 sm:grid-cols-2">
+        <DetailField label="Account ID" value={detail.id} mono />
         <DetailField label="Joined" value={formatTimestamp(detail.createdAt)} />
         <DetailField
           label="Last login"
@@ -202,7 +216,11 @@ function UserDetail({
         <DetailField label="Language" value={detail.language} />
         <DetailField
           label="Community"
-          value={detail.community?.name || detail.communityId}
+          value={
+            detail.community
+              ? `${detail.community.name} · ${detail.community.status}`
+              : detail.communityId
+          }
         />
         <DetailField
           label="Trusted contributor"
@@ -254,6 +272,72 @@ function UserDetail({
           </ul>
         </div>
       )}
+
+      <div>
+        <h3 className="text-sm font-bold">Recent reports</h3>
+        {detail.recentReports?.length ? (
+          <ul className="mt-2 space-y-2">
+            {detail.recentReports.map((report) => (
+              <li
+                key={report.id}
+                className="rounded-xl border border-ink/10 p-3 text-xs"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-bold capitalize">
+                    {report.category} · {report.state}
+                  </span>
+                  <a
+                    className="font-bold text-primary-dark underline"
+                    href={`/dashboard?tab=Nearby&report=${report.id}`}
+                  >
+                    Open report
+                  </a>
+                </div>
+                <p className="mt-1 line-clamp-2 text-ink-soft">
+                  {report.description || "No description."}
+                </p>
+                <p className="mt-1 text-ink-soft">
+                  {report.areaName || report.lgaId || "Unknown area"} ·{" "}
+                  {formatTimestamp(report.submittedAt)}
+                </p>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-2 text-xs text-ink-soft">
+            This account has not submitted reports.
+          </p>
+        )}
+      </div>
+
+      <div>
+        <h3 className="text-sm font-bold">Account history</h3>
+        {detail.auditHistory?.length ? (
+          <ul className="mt-2 space-y-2">
+            {detail.auditHistory.map((entry) => (
+              <li
+                key={entry.id}
+                className="rounded-xl border border-ink/10 p-3 text-xs"
+              >
+                <p className="font-bold">
+                  {entry.action.replaceAll(".", " · ").replaceAll("_", " ")}
+                </p>
+                <p className="mt-1 text-ink-soft">
+                  {entry.actorName || "System"} ·{" "}
+                  {formatTimestamp(entry.timestamp)}
+                </p>
+                {entry.reason && (
+                  <p className="mt-1 text-ink-soft">{entry.reason}</p>
+                )}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-2 text-xs text-ink-soft">
+            No audit actions recorded for this account yet.
+          </p>
+        )}
+      </div>
 
       <div className="border-t border-ink/10 pt-4">
         <h3 className="text-sm font-bold">Account actions</h3>
