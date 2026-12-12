@@ -45,15 +45,23 @@ export default function ReportDetailPanel({
   onSubscribe,
   children,
 }) {
+  const own = Boolean(profile?.id) && report.reporterId === profile.id;
+  const canViewModeration = Boolean(profile) && (moderator || own);
   const [evidence, setEvidence] = useState(null);
   const [audit, setAudit] = useState(null);
+  const [actions, setActions] = useState(null);
   const [reason, setReason] = useState('');
   const [reasonError, setReasonError] = useState('');
   const [pending, setPending] = useState(null);
   const [shareMessage, setShareMessage] = useState('');
+  const [appealActionId, setAppealActionId] = useState('');
+  const [appealReason, setAppealReason] = useState('');
+  const [appealError, setAppealError] = useState('');
+  const [appealNotice, setAppealNotice] = useState('');
+  const [appealBusy, setAppealBusy] = useState(false);
 
   const load = useCallback(async () => {
-    const [assets, history] = await Promise.all([
+    const [assets, history, actionRows] = await Promise.all([
       api(`/reports/${report.id}/evidence`)
         .then((data) => (Array.isArray(data) ? data : []))
         .catch(() => null),
@@ -62,19 +70,31 @@ export default function ReportDetailPanel({
             .then((data) => (Array.isArray(data) ? data : []))
             .catch(() => null)
         : Promise.resolve([]),
+      canViewModeration
+        ? api(`/moderation/reports/${report.id}/actions`)
+            .then((data) => (Array.isArray(data) ? data : []))
+            .catch(() => null)
+        : Promise.resolve([]),
     ]);
     setEvidence(assets);
     setAudit(history);
-  }, [moderator, report.id]);
+    setActions(actionRows);
+  }, [canViewModeration, moderator, report.id]);
 
   useEffect(() => {
     let active = true;
     setEvidence(null);
     setAudit(null);
+    setActions(null);
+    setAppealActionId('');
+    setAppealReason('');
+    setAppealError('');
+    setAppealNotice('');
     load().catch(() => {
       if (active) {
         setEvidence(null);
         setAudit(null);
+        setActions(null);
       }
     });
     return () => {
@@ -119,16 +139,70 @@ export default function ReportDetailPanel({
     }
   }
 
+  async function submitAppeal(event) {
+    event.preventDefault();
+    if (!appealActionId) {
+      setAppealError('Select a moderator decision to appeal.');
+      return;
+    }
+    if (appealReason.trim().length < 20) {
+      setAppealError('Describe the appeal in at least 20 characters.');
+      return;
+    }
+    setAppealBusy(true);
+    setAppealError('');
+    setAppealNotice('');
+    try {
+      await api('/moderation/appeals', {
+        method: 'POST',
+        body: {
+          moderationActionId: appealActionId,
+          reason: appealReason.trim(),
+        },
+      });
+      setAppealNotice('Appeal submitted for moderator review.');
+      setAppealActionId('');
+      setAppealReason('');
+      await load();
+    } catch (error) {
+      setAppealError(
+        error instanceof Error ? error.message : 'Could not submit the appeal.',
+      );
+    } finally {
+      setAppealBusy(false);
+    }
+  }
+
+  const transitions = {
+    unverified: [
+      'under_review',
+      'corroborated',
+      'verified',
+      'disputed',
+      'removed',
+    ],
+    under_review: [
+      'corroborated',
+      'verified',
+      'disputed',
+      'unverified',
+      'removed',
+    ],
+    corroborated: ['verified', 'disputed', 'resolved', 'removed'],
+    verified: ['disputed', 'resolved', 'removed'],
+    disputed: ['corroborated', 'verified', 'unverified', 'removed'],
+    stale: ['resolved', 'removed'],
+    resolved: ['removed'],
+    removed: [],
+  };
+  const appealable = (actions || []).filter(
+    (action) => action.appealStatus === 'none',
+  );
+
   function canMark(newState) {
     if (busy || pending || !moderator || report.reporterId === profile?.id)
       return false;
-    if (newState === report.state) return false;
-    if (
-      newState === 'resolved' &&
-      !['verified', 'corroborated', 'stale'].includes(report.state)
-    )
-      return false;
-    return true;
+    return (transitions[report.state] || []).includes(newState);
   }
 
   return (
@@ -282,7 +356,9 @@ export default function ReportDetailPanel({
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-bold capitalize">
                       {entry.action}
-                      {entry.newState ? ` → ${entry.newState}` : ''}
+                      {entry.newState || entry.metadata?.newState
+                        ? ` → ${entry.newState || entry.metadata.newState}`
+                        : ''}
                     </span>
                     <span className="text-xs text-ink-soft">
                       {formatTimestamp(entry.timestamp)}
@@ -300,6 +376,124 @@ export default function ReportDetailPanel({
           ) : (
             <p className="text-sm text-ink-soft">
               No moderation actions have been recorded for this report.
+            </p>
+          )}
+        </div>
+      )}
+      {own && (
+        <div className={`${panel} space-y-3`}>
+          <h3 className="font-bold">Appeal a moderation decision</h3>
+          <p className="text-sm text-ink-soft">
+            If a moderator decision about your report was wrong, you can ask for
+            another review. Your appeal is visible to moderators.
+          </p>
+          {actions === null ? (
+            <p className="text-sm text-ink-soft">
+              Moderation decisions are not available right now.
+            </p>
+          ) : actions.length ? (
+            <form className="space-y-3" onSubmit={submitAppeal}>
+              <fieldset className="space-y-2">
+                <legend className="text-xs font-bold uppercase tracking-wider text-ink-soft">
+                  Choose a decision
+                </legend>
+                {actions.map((action) => {
+                  const decided = ['approved', 'rejected', 'withdrawn'].includes(
+                    action.appealStatus,
+                  );
+                  const selectable = action.appealStatus === 'none';
+                  return (
+                    <label
+                      key={action.id}
+                      className={`flex cursor-pointer gap-2 rounded-xl border p-3 text-sm ${
+                        selectable
+                          ? 'border-ink/10 bg-white'
+                          : 'border-ink/5 bg-primary-soft/40'
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name={`appeal-${report.id}`}
+                        value={action.id}
+                        checked={appealActionId === action.id}
+                        disabled={!selectable || appealBusy}
+                        onChange={() => {
+                          setAppealActionId(action.id);
+                          setAppealError('');
+                        }}
+                      />
+                      <span className="min-w-0 flex-1">
+                        <span className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="font-bold capitalize">
+                            {action.action}
+                            {action.newState || action.metadata?.newState
+                              ? ` → ${action.newState || action.metadata.newState}`
+                              : ''}
+                          </span>
+                          <span className="text-xs text-ink-soft">
+                            {formatTimestamp(action.timestamp)}
+                          </span>
+                        </span>
+                        {action.reason && (
+                          <span className="mt-1 block text-xs text-ink-soft">
+                            Decision reason: {action.reason}
+                          </span>
+                        )}
+                        <span className="mt-1 block text-xs font-bold capitalize">
+                          {action.appealStatus === 'none'
+                            ? 'No appeal filed'
+                            : decided
+                              ? `Appeal ${action.appealStatus}`
+                              : 'Appeal pending'}
+                        </span>
+                      </span>
+                    </label>
+                  );
+                })}
+              </fieldset>
+              <label className="block text-sm font-bold">
+                Appeal reason
+                <textarea
+                  className={`${field} mt-2`}
+                  minLength={20}
+                  maxLength={2000}
+                  value={appealReason}
+                  onChange={(event) => {
+                    setAppealReason(event.target.value);
+                    setAppealError('');
+                  }}
+                  placeholder="Explain why the decision should be reviewed (at least 20 characters)"
+                  aria-invalid={Boolean(appealError)}
+                  aria-describedby={
+                    appealError ? 'appeal-reason-error' : undefined
+                  }
+                />
+                {appealError && (
+                  <span
+                    id="appeal-reason-error"
+                    role="alert"
+                    className="mt-1 block text-xs font-normal text-red-700"
+                  >
+                    {appealError}
+                  </span>
+                )}
+              </label>
+              <button
+                type="submit"
+                className="btn-primary"
+                disabled={appealBusy || !appealable.length}
+              >
+                {appealBusy ? 'Submitting…' : 'Submit appeal'}
+              </button>
+              {appealNotice && (
+                <p role="status" className="text-xs font-semibold text-primary-dark">
+                  {appealNotice}
+                </p>
+              )}
+            </form>
+          ) : (
+            <p className="text-sm text-ink-soft">
+              No moderator decisions have been recorded for this report yet.
             </p>
           )}
         </div>
@@ -341,7 +535,14 @@ export default function ReportDetailPanel({
             disabled={busy || Boolean(pending)}
           />
           <div className="flex flex-wrap gap-2">
-            {['verified', 'resolved', 'removed'].map((state) => (
+            {[
+              'under_review',
+              'corroborated',
+              'disputed',
+              'verified',
+              'resolved',
+              'removed',
+            ].map((state) => (
               <button
                 key={state}
                 type="button"
@@ -349,7 +550,9 @@ export default function ReportDetailPanel({
                 disabled={!canMark(state)}
                 onClick={() => moderate(state)}
               >
-                {pending === state ? 'Saving…' : `Mark ${state}`}
+                {pending === state
+                  ? 'Saving…'
+                  : `Mark ${state.replaceAll('_', ' ')}`}
               </button>
             ))}
           </div>

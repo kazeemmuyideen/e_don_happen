@@ -21,6 +21,15 @@ const summary = {
   ],
 };
 
+const communities = [
+  {
+    id: "c1",
+    name: "Yaba Neighbourhood Watch",
+    status: "active",
+    plan: "standard",
+  },
+];
+
 const list = {
   total: 1,
   limit: 20,
@@ -78,7 +87,10 @@ function mockApi(result = detail) {
     if (path === "/admin/users/summary") return Promise.resolve(summary);
     if (path.startsWith("/admin/users?")) return Promise.resolve(list);
     if (path === "/admin/users/u1") return Promise.resolve(result);
+    if (path === "/communities") return Promise.resolve(communities);
     if (path === "/auth/suspend") return Promise.resolve({});
+    if (path === "/auth/assign-responder" || path === "/auth/assign-community-admin")
+      return Promise.resolve({});
     throw new Error(`Unexpected request: ${path} ${options?.method || "GET"}`);
   });
 }
@@ -190,5 +202,42 @@ describe("AdminUsersPanel", () => {
       }),
     );
     expect(window.confirm).toHaveBeenCalled();
+  });
+
+  it("assigns a community responder or admin with a selected community", async () => {
+    const user = userEvent.setup();
+    render(
+      <AdminUsersPanel profile={{ id: "admin-1", role: "super_admin" }} />,
+    );
+
+    await screen.findByText("Ada Demo");
+    await user.click(screen.getByRole("button", { name: /ada demo/i }));
+    await screen.findByRole("heading", { name: "Ada Demo" });
+    await user.selectOptions(
+      screen.getByLabelText("Community"),
+      "c1",
+    );
+    await user.click(screen.getByRole("button", { name: "Make responder" }));
+
+    await waitFor(() =>
+      expect(api).toHaveBeenCalledWith("/auth/assign-responder", {
+        method: "POST",
+        body: { userId: "u1", communityId: "c1" },
+      }),
+    );
+
+    await user.selectOptions(
+      await screen.findByLabelText("Community"),
+      "c1",
+    );
+    await user.click(
+      screen.getByRole("button", { name: "Make community admin" }),
+    );
+    await waitFor(() =>
+      expect(api).toHaveBeenCalledWith("/auth/assign-community-admin", {
+        method: "POST",
+        body: { userId: "u1", communityId: "c1" },
+      }),
+    );
   });
 });

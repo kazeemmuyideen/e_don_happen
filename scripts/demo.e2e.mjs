@@ -695,6 +695,62 @@ test('frontend-facing API journey and trust boundaries', async (t) => {
     },
   );
   await t.test(
+    'report authors can appeal a moderation decision for review',
+    async () => {
+      const actions = await call(`/moderation/reports/${report.id}/actions`, {
+        token: author.token,
+      });
+      assert.equal(actions.status, 200, JSON.stringify(actions.data));
+      const action = actions.data.find(
+        (item) =>
+          item.newState === 'verified' || item.metadata?.newState === 'verified',
+      );
+      assert.ok(action, JSON.stringify(actions.data));
+
+      assert.equal(
+        (
+          await call(`/moderation/reports/${report.id}/actions`, {
+            token: witness.token,
+          })
+        ).status,
+        403,
+      );
+
+      const appeal = await call('/moderation/appeals', {
+        token: author.token,
+        method: 'POST',
+        body: {
+          moderationActionId: action.id,
+          reason:
+            'The report described a real obstruction and should be reviewed again.',
+        },
+      });
+      assert.equal(appeal.status, 201, JSON.stringify(appeal.data));
+
+      const pending = await call('/moderation/appeals/pending', {
+        token: mod.token,
+      });
+      assert.equal(pending.status, 200);
+      assert.ok(pending.data.some((item) => item.id === action.id));
+
+      const reviewed = await call(
+        `/moderation/appeals/${action.id}/review`,
+        {
+          token: mod.token,
+          method: 'PUT',
+          body: {
+            decision: 'rejected',
+            reason: 'The original evidence still supports this decision.',
+          },
+        },
+      );
+      assert.equal(reviewed.status, 200, JSON.stringify(reviewed.data));
+      assert.equal(reviewed.data.appealStatus, 'rejected');
+      assert.equal((await call(`/reports/${report.id}`)).data.state, 'verified');
+    },
+  );
+
+  await t.test(
     'trusted contributor is earned at ten distinct currently verified reports',
     async () => {
       for (let i = 0; i < 9; i++) {
@@ -998,6 +1054,48 @@ test('community safety, SOS, evidence, incidents, billing and analytics', async 
     assert.ok((await file.arrayBuffer()).byteLength > 0);
   });
 
+  await t.test('moderators merge duplicate reports with a reason', async () => {
+    const reports = [];
+    for (let i = 0; i < 2; i++) {
+      const created = await call('/reports', {
+        token: resident.token,
+        method: 'POST',
+        body: {
+          category: 'community',
+          description: `Integration test: duplicate blocked-road report ${i + 1}.`,
+          location,
+        },
+      });
+      assert.equal(created.status, 201);
+      reports.push(created.data.id);
+    }
+
+    const merged = await call('/moderation/reports/merge', {
+      token: mod.token,
+      method: 'POST',
+      body: {
+        reportIds: reports,
+        reason: 'Both reports describe the same blocked road at the same time.',
+      },
+    });
+    assert.equal(merged.status, 201, JSON.stringify(merged.data));
+    assert.deepEqual(merged.data.action.metadata.mergedReportIds, [reports[1]]);
+    assert.equal((await call(`/reports/${reports[0]}`)).status, 200);
+    assert.equal((await call(`/reports/${reports[1]}`)).status, 404);
+
+    const actions = await call(`/moderation/reports/${reports[0]}/actions`, {
+      token: resident.token,
+    });
+    assert.equal(actions.status, 200);
+    assert.ok(
+      actions.data.some(
+        (action) =>
+          action.action === 'merge' &&
+          action.metadata?.mergedReportIds?.includes(reports[1]),
+      ),
+    );
+  });
+
   await t.test('moderators group reports into incidents and verify them', async () => {
     const reports = [];
     for (let i = 0; i < 2; i++) {
@@ -1156,6 +1254,30 @@ test('community safety, SOS, evidence, incidents, billing and analytics', async 
       assert.equal(detail.data.restriction, null);
       assert.equal(detail.data.metadata, undefined);
       assert.equal(detail.data.privacySettings, undefined);
+
+      const communityId = createdCommunityIds[0];
+      assert.ok(communityId);
+      const responder = await call('/auth/assign-responder', {
+        token: mod.token,
+        method: 'POST',
+        body: { userId: resident.user.id, communityId },
+      });
+      assert.equal(responder.status, 201, JSON.stringify(responder.data));
+      assert.equal(responder.data.role, 'responder');
+      assert.equal(responder.data.communityId, communityId);
+
+      const communityAdmin = await call('/auth/assign-community-admin', {
+        token: mod.token,
+        method: 'POST',
+        body: { userId: resident.user.id, communityId },
+      });
+      assert.equal(
+        communityAdmin.status,
+        201,
+        JSON.stringify(communityAdmin.data),
+      );
+      assert.equal(communityAdmin.data.role, 'community_admin');
+      assert.equal(communityAdmin.data.communityId, communityId);
     },
   );
 

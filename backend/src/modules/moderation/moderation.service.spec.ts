@@ -332,6 +332,62 @@ describe('ModerationService', () => {
     });
   });
 
+  describe('getReportActions', () => {
+    it('should let a report author read the moderation history', async () => {
+      const actions = [{ id: 'action-1', targetId: 'report-1' }];
+      (reportRepo.findOne as any).mockResolvedValue({
+        id: 'report-1',
+        reporterId: 'author-1',
+      });
+      (moderationRepo.getActionHistoryForTarget as any).mockResolvedValue(
+        actions,
+      );
+
+      const result = await service.getReportActions('author-1', 'report-1');
+
+      expect(result).toEqual(actions);
+      expect(moderationRepo.getActionHistoryForTarget).toHaveBeenCalledWith(
+        'report-1',
+      );
+      expect(userRepo.findOne).not.toHaveBeenCalled();
+    });
+
+    it('should let moderators read moderation history for any report', async () => {
+      (reportRepo.findOne as any).mockResolvedValue({
+        id: 'report-1',
+        reporterId: 'author-1',
+      });
+      (userRepo.findOne as any).mockResolvedValue({
+        id: 'moderator-1',
+        role: 'moderator',
+      });
+      (moderationRepo.getActionHistoryForTarget as any).mockResolvedValue([]);
+
+      await service.getReportActions('moderator-1', 'report-1');
+
+      expect(moderationRepo.getActionHistoryForTarget).toHaveBeenCalledWith(
+        'report-1',
+      );
+    });
+
+    it('should reject unrelated residents', async () => {
+      (reportRepo.findOne as any).mockResolvedValue({
+        id: 'report-1',
+        reporterId: 'author-1',
+      });
+      (userRepo.findOne as any).mockResolvedValue({
+        id: 'resident-1',
+        role: 'resident',
+      });
+
+      await expect(
+        service.getReportActions('resident-1', 'report-1'),
+      ).rejects.toThrow(
+        'Only the report author or a moderator can view these actions',
+      );
+    });
+  });
+
   describe('getAuditTrail', () => {
     it('should return audit trail for target', async () => {
       const actions = [{ id: 'a1' }, { id: 'a2' }];

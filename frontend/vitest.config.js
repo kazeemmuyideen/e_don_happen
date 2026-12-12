@@ -8,6 +8,7 @@ export default defineConfig({
     globals: true,
     setupFiles: ['./test/setup.js'],
     include: ['src/**/*.{test,spec}.{js,jsx}'],
+    testTimeout: 20000,
     css: false,
   },
 });

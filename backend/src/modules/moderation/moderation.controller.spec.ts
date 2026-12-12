@@ -23,6 +23,7 @@ describe('ModerationController', () => {
       reviewAppeal: vi.fn(),
       mergeReports: vi.fn(),
       getAuditTrail: vi.fn(),
+      getReportActions: vi.fn(),
       getModeratorStats: vi.fn(),
     };
 
@@ -177,6 +178,21 @@ describe('ModerationController', () => {
 
       expect(response).toEqual(actions);
       expect(service.getAuditTrail).toHaveBeenCalledWith('target-1');
+    });
+  });
+
+  describe('getReportActions', () => {
+    it('should return report actions for the requester', async () => {
+      const actions = [{ id: 'action-1' }];
+      service.getReportActions.mockResolvedValue(actions);
+
+      const response = await controller.getReportActions('report-1', 'user-1');
+
+      expect(response).toEqual(actions);
+      expect(service.getReportActions).toHaveBeenCalledWith(
+        'user-1',
+        'report-1',
+      );
     });
   });
 

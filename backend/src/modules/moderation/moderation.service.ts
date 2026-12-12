@@ -336,20 +336,26 @@ export class ModerationService {
     targetUpdated: boolean;
     message: string;
   }> {
-    if (dto.reportIds.length < 2) {
-      throw new BadRequestException('At least two reports are required');
+    const uniqueIds = [...new Set(dto.reportIds)];
+    if (uniqueIds.length < 2) {
+      throw new BadRequestException(
+        'At least two distinct reports are required',
+      );
     }
     const result = await this.reportRepo.manager.transaction(async (manager) => {
       const reports = await manager
         .getRepository(Report)
         .createQueryBuilder('report')
-        .where('report.id IN (:...ids)', { ids: dto.reportIds })
+        .where('report.id IN (:...ids)', { ids: uniqueIds })
         .setLock('pessimistic_write')
         .getMany();
-      if (reports.length !== new Set(dto.reportIds).size) {
+      if (reports.length !== uniqueIds.length) {
         throw new NotFoundException('One or more reports were not found');
       }
-      const [primary, ...duplicates] = reports;
+      const byId = new Map(reports.map((report) => [report.id, report]));
+      const [primary, ...duplicates] = uniqueIds.map(
+        (reportId) => byId.get(reportId)!,
+      );
       for (const duplicate of duplicates) {
         duplicate.state = ReportState.REMOVED;
         duplicate.metadata = {
@@ -390,6 +396,29 @@ export class ModerationService {
 
   async getAuditTrail(targetId: string): Promise<ModerationAction[]> {
     return this.moderationRepository.getActionHistoryForTarget(targetId);
+  }
+
+  async getReportActions(
+    requesterId: string,
+    reportId: string,
+  ): Promise<ModerationAction[]> {
+    const report = await this.reportRepo.findOne({
+      where: { id: reportId },
+      select: { id: true, reporterId: true },
+    });
+    if (!report) throw new NotFoundException('Report not found');
+    if (report.reporterId !== requesterId) {
+      const requester = await this.userRepo.findOne({
+        where: { id: requesterId },
+        select: { id: true, role: true },
+      });
+      if (!requester) throw new NotFoundException('User not found');
+      if (![UserRole.MODERATOR, UserRole.SUPER_ADMIN].includes(requester.role))
+        throw new ForbiddenException(
+          'Only the report author or a moderator can view these actions',
+        );
+    }
+    return this.moderationRepository.getActionHistoryForTarget(reportId);
   }
 
   async getModeratorStats(

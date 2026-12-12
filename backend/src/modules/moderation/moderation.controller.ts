@@ -165,6 +165,20 @@ export class ModerationController {
     return this.moderationService.getAuditTrail(targetId);
   }
 
+  @Get('reports/:id/actions')
+  @Roles(...Object.values(UserRole))
+  @ApiOperation({
+    summary: 'Get moderation actions for a report as its author or staff',
+  })
+  @ApiResponse({ status: 200, type: [ModerationAction] })
+  @ApiResponse({ status: 403, description: 'Not the report author or staff' })
+  async getReportActions(
+    @Param('id', ParseUUIDPipe) reportId: string,
+    @CurrentUserId() requesterId: string,
+  ): Promise<ModerationAction[]> {
+    return this.moderationService.getReportActions(requesterId, reportId);
+  }
+
   // Moderator stats
   @Get('stats/:moderatorId')
   @ApiOperation({ summary: 'Get moderation statistics for a moderator' })

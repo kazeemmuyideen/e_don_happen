@@ -153,6 +153,9 @@ export default function Dashboard() {
     status: '',
     age: '',
   });
+  const [mergeSelection, setMergeSelection] = useState([]);
+  const [mergeReason, setMergeReason] = useState('');
+  const [mergeBusy, setMergeBusy] = useState(false);
   const [savedPlaces, setSavedPlaces] = useState(() => listSavedPlaces());
 
   const generations = useRef({
@@ -774,13 +777,50 @@ export default function Dashboard() {
               ? 'approve'
               : newState === 'removed'
                 ? 'remove'
-                : 'label',
+                : newState === 'under_review'
+                  ? 'review'
+                  : 'label',
           newState,
           reason: moderationReason,
         },
       });
       closeReport();
-    }, `Report marked ${newState}. An audit record was saved.`);
+    }, `Report marked ${newState.replaceAll('_', ' ')}. An audit record was saved.`);
+  }
+
+  function toggleMergeSelection(id) {
+    setMergeSelection((current) =>
+      current.includes(id)
+        ? current.filter((item) => item !== id)
+        : [...current, id],
+    );
+  }
+
+  async function mergeSelected() {
+    const moderationReason = mergeReason.trim();
+    if (mergeSelection.length < 2) return;
+    if (moderationReason.length < 10) {
+      setActionError(
+        new Error('Enter a merge reason of at least 10 characters.'),
+      );
+      return;
+    }
+    setMergeBusy(true);
+    setActionError(null);
+    try {
+      await api('/moderation/reports/merge', {
+        method: 'POST',
+        body: { reportIds: mergeSelection, reason: moderationReason },
+      });
+      setMergeSelection([]);
+      setMergeReason('');
+      await fetchQueue();
+      showNotice('Duplicate reports merged. The first selected report was kept.');
+    } catch (err) {
+      setActionError(err);
+    } finally {
+      setMergeBusy(false);
+    }
   }
 
   async function subscribeFromReport(report) {
@@ -879,6 +919,15 @@ export default function Dashboard() {
     return (
       <article key={item.id} className={panel}>
         <div className="flex flex-wrap items-center gap-2">
+          <label className="flex items-center gap-2 rounded-full border border-ink/10 px-3 py-1 text-xs font-bold">
+            <input
+              type="checkbox"
+              checked={mergeSelection.includes(item.id)}
+              onChange={() => toggleMergeSelection(item.id)}
+              aria-label={`Select report ${item.id} for merge`}
+            />
+            Select for merge
+          </label>
           <CategoryBadge category={item.category} />
           <span className="text-xs font-bold text-ink-soft">
             {item.areaName || 'Nigeria'}
@@ -1266,6 +1315,52 @@ export default function Dashboard() {
                       </label>
                     </div>
                     <PanelError error={errors.queue} onRetry={fetchQueue} />
+                    {mergeSelection.length > 0 && (
+                      <div className={`${panel} space-y-3`}>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div>
+                            <h3 className="font-bold">Merge duplicate reports</h3>
+                            <p className="text-xs text-ink-soft">
+                              {mergeSelection.length} selected. The first selected
+                              report is kept; the others leave public feeds and
+                              point to it.
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            className="text-sm font-semibold underline"
+                            onClick={() => setMergeSelection([])}
+                          >
+                            Clear selection
+                          </button>
+                        </div>
+                        <label className="block text-sm font-bold">
+                          Merge reason
+                          <textarea
+                            className={`${field} mt-2`}
+                            minLength={10}
+                            maxLength={1000}
+                            value={mergeReason}
+                            onChange={(event) =>
+                              setMergeReason(event.target.value)
+                            }
+                            placeholder="Explain why these reports are duplicates (at least 10 characters)"
+                          />
+                        </label>
+                        <button
+                          type="button"
+                          className="btn-primary"
+                          disabled={
+                            mergeBusy ||
+                            mergeSelection.length < 2 ||
+                            mergeReason.trim().length < 10
+                          }
+                          onClick={() => void mergeSelected()}
+                        >
+                          {mergeBusy ? 'Merging…' : 'Merge selected reports'}
+                        </button>
+                      </div>
+                    )}
                     {loading.queue && !loaded.queue ? (
                       <Skeleton label="Loading the review queue" />
                     ) : filteredQueue.length ? (

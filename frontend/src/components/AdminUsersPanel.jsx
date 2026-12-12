@@ -130,6 +130,9 @@ function UserDetail({
   setReason,
   busy,
   onAction,
+  communities,
+  communityId,
+  setCommunityId,
 }) {
   if (loading) {
     return (
@@ -172,6 +175,10 @@ function UserDetail({
     ["suspended", "banned", "deactivated"].includes(detail.accountStatus);
   const canPromote =
     !self && !["moderator", "super_admin"].includes(detail.role);
+  const canAssignCommunity = canPromote;
+  const selectedCommunity = (communities || []).find(
+    (community) => community.id === communityId,
+  );
 
   return (
     <div className={`${panel} space-y-5`}>
@@ -340,6 +347,72 @@ function UserDetail({
       </div>
 
       <div className="border-t border-ink/10 pt-4">
+        <h3 className="text-sm font-bold">Community role</h3>
+        <p className="mt-1 text-xs text-ink-soft">
+          Assign this account to a community as a responder or its community
+          admin. Assigning a new role replaces the current community role.
+        </p>
+        <label
+          htmlFor="admin-community"
+          className="mt-2 block text-xs font-bold text-ink-soft"
+        >
+          Community
+        </label>
+        <select
+          id="admin-community"
+          className={`${field} mt-1`}
+          value={communityId}
+          disabled={busy || !canAssignCommunity}
+          onChange={(event) => setCommunityId(event.target.value)}
+        >
+          <option value="">Select a community</option>
+          {(communities || []).map((community) => (
+            <option key={community.id} value={community.id}>
+              {community.name} | {community.status}
+            </option>
+          ))}
+        </select>
+        {canAssignCommunity ? (
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button
+              type="button"
+              className="btn-outline"
+              disabled={busy || !selectedCommunity}
+              onClick={() =>
+                onAction(
+                  "responder",
+                  detail,
+                  undefined,
+                  selectedCommunity?.name,
+                )
+              }
+            >
+              Make responder
+            </button>
+            <button
+              type="button"
+              className="btn-outline"
+              disabled={busy || !selectedCommunity}
+              onClick={() =>
+                onAction(
+                  "community_admin",
+                  detail,
+                  undefined,
+                  selectedCommunity?.name,
+                )
+              }
+            >
+              Make community admin
+            </button>
+          </div>
+        ) : (
+          <p className="mt-2 text-xs text-ink-soft">
+            Moderator and super-admin roles cannot be replaced from this panel.
+          </p>
+        )}
+      </div>
+
+      <div className="border-t border-ink/10 pt-4">
         <h3 className="text-sm font-bold">Account actions</h3>
         <label
           htmlFor="admin-action-reason"
@@ -414,8 +487,10 @@ export default function AdminUsersPanel({ profile }) {
   const [offset, setOffset] = useState(0);
   const [page, setPage] = useState({ items: [], total: 0, limit: LIMIT });
   const [summary, setSummary] = useState(null);
+  const [communities, setCommunities] = useState([]);
   const [selectedId, setSelectedId] = useState(null);
   const [detail, setDetail] = useState(null);
+  const [communityId, setCommunityId] = useState("");
   const [reason, setReason] = useState("");
   const [loading, setLoading] = useState(true);
   const [detailLoading, setDetailLoading] = useState(false);
@@ -435,12 +510,14 @@ export default function AdminUsersPanel({ profile }) {
     if (role) params.set("role", role);
     if (status) params.set("status", status);
     try {
-      const [list, totals] = await Promise.all([
+      const [list, totals, communityList] = await Promise.all([
         api(`/admin/users?${params.toString()}`),
         api("/admin/users/summary"),
+        api("/communities").catch(() => []),
       ]);
       setPage(list);
       setSummary(totals);
+      setCommunities(Array.isArray(communityList) ? communityList : []);
     } catch (err) {
       setError(err);
     } finally {
@@ -452,7 +529,9 @@ export default function AdminUsersPanel({ profile }) {
     setDetailLoading(true);
     setDetailError(null);
     try {
-      setDetail(await api(`/admin/users/${id}`));
+      const data = await api(`/admin/users/${id}`);
+      setDetail(data);
+      setCommunityId(data.communityId || data.community?.id || "");
     } catch (err) {
       setDetailError(err);
     } finally {
@@ -473,6 +552,7 @@ export default function AdminUsersPanel({ profile }) {
   function selectUser(id) {
     setSelectedId(id);
     setReason("");
+    setCommunityId("");
     setNotice("");
     setDetail(null);
     void loadDetail(id);
@@ -482,12 +562,21 @@ export default function AdminUsersPanel({ profile }) {
     return summary?.byStatus?.find((row) => row.key === key)?.count ?? 0;
   }
 
-  async function act(kind, user, actionReason) {
+  async function act(kind, user, actionReason, communityName) {
+    if (
+      (kind === "responder" || kind === "community_admin") &&
+      !communityId
+    ) {
+      setDetailError(new Error("Select a community first."));
+      return;
+    }
     const prompts = {
       suspend: `Suspend ${user.displayName}? They will be signed out immediately.`,
       ban: `Ban ${user.displayName}? They will not be able to sign in again.`,
       reactivate: `Reactivate ${user.displayName}?`,
       moderator: `Make ${user.displayName} a moderator?`,
+      responder: `Make ${user.displayName} a responder for ${communityName}?`,
+      community_admin: `Make ${user.displayName} community admin for ${communityName}?`,
     };
     if (!window.confirm(prompts[kind])) return;
 
@@ -496,6 +585,14 @@ export default function AdminUsersPanel({ profile }) {
       ban: ["/auth/ban", { userId: user.id, reason: actionReason }],
       reactivate: ["/auth/reactivate", { userId: user.id }],
       moderator: ["/auth/assign-moderator", { userId: user.id }],
+      responder: [
+        "/auth/assign-responder",
+        { userId: user.id, communityId },
+      ],
+      community_admin: [
+        "/auth/assign-community-admin",
+        { userId: user.id, communityId },
+      ],
     };
     const [path, body] = requests[kind];
     setBusy(true);
@@ -687,6 +784,9 @@ export default function AdminUsersPanel({ profile }) {
           setReason={setReason}
           busy={busy}
           onAction={act}
+          communities={communities}
+          communityId={communityId}
+          setCommunityId={setCommunityId}
         />
       </div>
     </div>
