@@ -1114,6 +1114,48 @@ test('community safety, SOS, evidence, incidents, billing and analytics', async 
     );
   });
 
+  await t.test(
+    'super admins can search users and view account activity',
+    async () => {
+      assert.equal(
+        (await call('/admin/users', { token: resident.token })).status,
+        403,
+      );
+
+      await db.query("UPDATE users SET role = 'super_admin' WHERE id = $1", [
+        mod.user.id,
+      ]);
+
+      const list = await call(
+        `/admin/users?search=${encodeURIComponent(resident.phone)}`,
+        { token: mod.token },
+      );
+      assert.equal(list.status, 200, JSON.stringify(list.data));
+      assert.equal(list.data.total, 1);
+      assert.equal(list.data.items[0].id, resident.user.id);
+      assert.equal(list.data.items[0].metadata, undefined);
+      assert.equal(list.data.items[0].privacySettings, undefined);
+
+      const summary = await call('/admin/users/summary', {
+        token: mod.token,
+      });
+      assert.equal(summary.status, 200);
+      assert.ok(summary.data.total >= 3);
+      assert.ok(Array.isArray(summary.data.byRole));
+      assert.ok(Array.isArray(summary.data.byStatus));
+
+      const detail = await call(`/admin/users/${resident.user.id}`, {
+        token: mod.token,
+      });
+      assert.equal(detail.status, 200);
+      assert.equal(detail.data.phone, resident.phone);
+      assert.ok(detail.data.totalReports >= 0);
+      assert.ok(detail.data.notificationSubscriptions >= 0);
+      assert.equal(detail.data.metadata, undefined);
+      assert.equal(detail.data.privacySettings, undefined);
+    },
+  );
+
   await t.test('audit logs are written and readiness checks Redis', async () => {
     await db.query("UPDATE users SET role = 'super_admin' WHERE id = $1", [
       mod.user.id,

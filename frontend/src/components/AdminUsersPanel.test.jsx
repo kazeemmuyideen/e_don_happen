@@ -1,0 +1,139 @@
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import AdminUsersPanel from "./AdminUsersPanel.jsx";
+import { api } from "../lib/api.js";
+
+vi.mock("../lib/api.js", () => ({ api: vi.fn() }));
+
+const summary = {
+  total: 12,
+  newLast7Days: 4,
+  activeLast7Days: 7,
+  byRole: [
+    { key: "resident", count: 9 },
+    { key: "moderator", count: 2 },
+    { key: "super_admin", count: 1 },
+  ],
+  byStatus: [
+    { key: "active", count: 10 },
+    { key: "suspended", count: 1 },
+    { key: "banned", count: 1 },
+  ],
+};
+
+const list = {
+  total: 1,
+  limit: 20,
+  offset: 0,
+  items: [
+    {
+      id: "u1",
+      phone: "+2348000000001",
+      displayName: "Ada Demo",
+      role: "resident",
+      accountStatus: "active",
+      createdAt: "2026-01-01T00:00:00Z",
+      lastLoginAt: "2026-01-03T00:00:00Z",
+    },
+  ],
+};
+
+const detail = {
+  ...list.items[0],
+  language: "en",
+  updatedAt: "2026-01-02T00:00:00Z",
+  nationalAreas: [{ stateCode: "24", lgaId: "24-11", lgaName: "Ikeja" }],
+  lgas: ["Ikeja"],
+  verifiedReports: 10,
+  trustedContributor: true,
+  totalReports: 12,
+  notificationSubscriptions: 4,
+  confirmations: 3,
+  sosRequests: 1,
+  community: null,
+};
+
+function mockApi() {
+  api.mockImplementation((path, options) => {
+    if (path === "/admin/users/summary") return Promise.resolve(summary);
+    if (path.startsWith("/admin/users?")) return Promise.resolve(list);
+    if (path === "/admin/users/u1") return Promise.resolve(detail);
+    if (path === "/auth/suspend") return Promise.resolve({});
+    throw new Error(`Unexpected request: ${path} ${options?.method || "GET"}`);
+  });
+}
+
+describe("AdminUsersPanel", () => {
+  beforeEach(() => {
+    api.mockReset();
+    mockApi();
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+  });
+
+  it("lists users and shows account detail with activity", async () => {
+    const user = userEvent.setup();
+    render(
+      <AdminUsersPanel profile={{ id: "admin-1", role: "super_admin" }} />,
+    );
+
+    expect(await screen.findByText("Ada Demo")).toBeInTheDocument();
+    expect(screen.getByText("Total users")).toBeInTheDocument();
+    expect(screen.getByText("12")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /ada demo/i }));
+
+    expect(
+      await screen.findByRole("heading", { name: "Ada Demo" }),
+    ).toBeInTheDocument();
+    expect(screen.getAllByText("+2348000000001").length).toBeGreaterThan(0);
+    expect(screen.getByText("Verified reports")).toBeInTheDocument();
+    expect(screen.getByText("4")).toBeInTheDocument();
+    expect(screen.getAllByText("Ikeja").length).toBeGreaterThan(0);
+    expect(screen.queryByText("metadata")).not.toBeInTheDocument();
+  });
+
+  it("sends search, filters, and account actions to the API", async () => {
+    const user = userEvent.setup();
+    render(
+      <AdminUsersPanel profile={{ id: "admin-1", role: "super_admin" }} />,
+    );
+
+    await screen.findByText("Ada Demo");
+    await user.type(
+      screen.getByLabelText(/search by name or phone/i),
+      "+2348000000001",
+    );
+    await user.click(screen.getByRole("button", { name: "Search" }));
+    await waitFor(() =>
+      expect(api).toHaveBeenCalledWith(
+        expect.stringContaining("search=%2B2348000000001"),
+      ),
+    );
+
+    await user.selectOptions(
+      screen.getByRole("combobox", { name: "Role" }),
+      "resident",
+    );
+    await waitFor(() =>
+      expect(api).toHaveBeenCalledWith(
+        expect.stringContaining("role=resident"),
+      ),
+    );
+
+    await user.click(screen.getByRole("button", { name: /ada demo/i }));
+    await screen.findByLabelText(/reason for suspension or ban/i);
+    await user.type(
+      screen.getByLabelText(/reason for suspension or ban/i),
+      "Spam reports",
+    );
+    await user.click(screen.getByRole("button", { name: /suspend account/i }));
+
+    await waitFor(() =>
+      expect(api).toHaveBeenCalledWith("/auth/suspend", {
+        method: "POST",
+        body: { userId: "u1", reason: "Spam reports" },
+      }),
+    );
+    expect(window.confirm).toHaveBeenCalled();
+  });
+});

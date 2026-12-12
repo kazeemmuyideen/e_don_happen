@@ -1,9 +1,14 @@
 import { Report } from '../../reports/entities/report.entity.js';
+import { NotificationSubscription } from '../../notifications/entities/notification-subscription.entity.js';
+import { Confirmation } from '../../incidents/entities/confirmation.entity.js';
+import { SOSRequest } from '../../sos/entities/sos-request.entity.js';
+import { Community } from '../../community/entities/community.entity.js';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { User } from '../entities/user.entity.js';
 import { UserRole, AccountStatus } from '../interfaces/identity.interface.js';
+import { AdminUsersQueryDto } from '../dto/admin-users.dto.js';
 
 @Injectable()
 export class UserRepository {
@@ -78,6 +83,114 @@ export class UserRepository {
 
   async countByRole(role: UserRole): Promise<number> {
     return this.userRepository.count({ where: { role } });
+  }
+
+  async findAdminPage(query: AdminUsersQueryDto) {
+    const limit = query.limit ?? 25;
+    const offset = query.offset ?? 0;
+    const builder = this.userRepository.createQueryBuilder('user');
+
+    if (query.search?.trim()) {
+      const term = `%${query.search.trim().toLowerCase()}%`;
+      builder.andWhere(
+        '(LOWER(user.displayName) LIKE :term OR user.phone LIKE :term)',
+        { term },
+      );
+    }
+    if (query.role) builder.andWhere('user.role = :role', { role: query.role });
+    if (query.status)
+      builder.andWhere('user.accountStatus = :status', {
+        status: query.status,
+      });
+
+    const [items, total] = await builder
+      .orderBy('user.createdAt', 'DESC')
+      .addOrderBy('user.id', 'DESC')
+      .skip(offset)
+      .take(limit)
+      .getManyAndCount();
+
+    return { items, total, limit, offset };
+  }
+
+  async adminSummary() {
+    const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+    const roleRows = await this.userRepository
+      .createQueryBuilder('user')
+      .select('user.role', 'key')
+      .addSelect('COUNT(*)', 'count')
+      .groupBy('user.role')
+      .orderBy('count', 'DESC')
+      .getRawMany<{ key: string; count: string }>();
+    const statusRows = await this.userRepository
+      .createQueryBuilder('user')
+      .select('user.accountStatus', 'key')
+      .addSelect('COUNT(*)', 'count')
+      .groupBy('user.accountStatus')
+      .orderBy('count', 'DESC')
+      .getRawMany<{ key: string; count: string }>();
+    const [total, newLast7Days, activeLast7Days] = await Promise.all([
+      this.userRepository.count(),
+      this.userRepository
+        .createQueryBuilder('user')
+        .where('user.createdAt >= :since', { since })
+        .getCount(),
+      this.userRepository
+        .createQueryBuilder('user')
+        .where('user.lastLoginAt >= :since', { since })
+        .getCount(),
+    ]);
+
+    return {
+      total,
+      newLast7Days,
+      activeLast7Days,
+      byRole: roleRows.map((row) => ({
+        key: row.key,
+        count: Number(row.count),
+      })),
+      byStatus: statusRows.map((row) => ({
+        key: row.key,
+        count: Number(row.count),
+      })),
+    };
+  }
+
+  async adminDetailCounts(id: string) {
+    const manager = this.userRepository.manager;
+    const user = await this.findByIdOrFail(id);
+    const [
+      verifiedReports,
+      totalReports,
+      notificationSubscriptions,
+      confirmations,
+      sosRequests,
+    ] = await Promise.all([
+      manager.countBy(Report, { reporterId: id, state: 'verified' }),
+      manager.countBy(Report, { reporterId: id }),
+      manager.countBy(NotificationSubscription, { userId: id }),
+      manager.countBy(Confirmation, { userId: id }),
+      manager.countBy(SOSRequest, { requesterId: id }),
+    ]);
+    const community = user.communityId
+      ? await manager.findOne(Community, { where: { id: user.communityId } })
+      : null;
+
+    return {
+      verifiedReports,
+      totalReports,
+      notificationSubscriptions,
+      confirmations,
+      sosRequests,
+      community: community
+        ? {
+            id: community.id,
+            name: community.name,
+            status: community.status,
+            plan: community.plan,
+          }
+        : null,
+    };
   }
 
   async findWithRelations(id: string): Promise<User | null> {

@@ -43,6 +43,13 @@ function NavIcon({ name, className = 'size-5' }) {
           <path d="M9 3v15M15 6v15" />
         </>
       )}
+      {name === 'users' && (
+        <>
+          <circle cx="9" cy="8" r="3" />
+          <path d="M3 20c0-3 2.5-5 6-5s6 2 6 5" />
+          <path d="M16 5a3 3 0 0 1 0 6M18 15c2 .6 3 2.3 3 5" />
+        </>
+      )}
       {name === 'more' && (
         <>
           <circle cx="5" cy="12" r="1" />
@@ -60,6 +67,7 @@ function tabIcon(tab) {
   if (tab === 'Notifications') return 'bell';
   if (tab === 'SOS') return 'shield';
   if (tab === 'Nearby') return 'home';
+  if (tab === 'Admin') return 'users';
   return 'more';
 }
 

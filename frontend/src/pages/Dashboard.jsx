@@ -6,6 +6,7 @@ import EvidencePanel from '../components/EvidencePanel.jsx';
 import LiveMapPanel from '../components/LiveMapPanel.jsx';
 import DraftQueuePanel from '../components/DraftQueuePanel.jsx';
 import AnalyticsPanel from '../components/AnalyticsPanel.jsx';
+import AdminUsersPanel from '../components/AdminUsersPanel.jsx';
 import ConnectionStatus from '../components/ConnectionStatus.jsx';
 import ReportDetailPanel from '../components/ReportDetailPanel.jsx';
 import SavedPlaces from '../components/SavedPlaces.jsx';
@@ -168,6 +169,7 @@ export default function Dashboard() {
 
   const current = session();
   const moderator = ['moderator', 'super_admin'].includes(profile?.role);
+  const superAdmin = profile?.role === 'super_admin';
 
   function hasResolvedPoint(location) {
     return (
@@ -586,13 +588,14 @@ export default function Dashboard() {
       'Notifications',
       'Preferences',
       ...(moderator ? ['Moderation', 'Operations'] : []),
+      ...(superAdmin ? ['Admin'] : []),
     ];
     if (!tabParam || !allowed.includes(tabParam)) {
       if (tabParam !== tab) updateParams({ tab }, { replace: true });
       return;
     }
     if (tabParam !== tab) setTab(tabParam);
-  }, [moderator, profile?.id, tab, tabParam, updateParams]);
+  }, [moderator, superAdmin, profile?.id, tab, tabParam, updateParams]);
 
   useEffect(() => {
     if (!profile?.id) return;
@@ -835,6 +838,7 @@ export default function Dashboard() {
     'Notifications',
     'Preferences',
     ...(moderator ? ['Moderation', 'Operations'] : []),
+    ...(superAdmin ? ['Admin'] : []),
   ];
   const items = reports;
   const votable = ['unverified', 'corroborated', 'disputed'];
@@ -1387,6 +1391,9 @@ export default function Dashboard() {
                 <AnalyticsPanel role={profile?.role} />
                 <OpsPanel />
               </>
+            )}
+            {tab === 'Admin' && superAdmin && (
+              <AdminUsersPanel profile={profile} />
             )}
             {tab === 'Notifications' && (
               <div className={panel}>

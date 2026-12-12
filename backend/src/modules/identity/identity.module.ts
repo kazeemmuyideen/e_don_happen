@@ -6,8 +6,10 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { User } from './entities/user.entity.js';
 import { UserLocationPreference } from './entities/user-location-preference.entity.js';
 import { AuthController } from './controllers/auth.controller.js';
+import { AdminUsersController } from './controllers/admin-users.controller.js';
 import { WhatsAppWebhookController } from './controllers/whatsapp-webhook.controller.js';
 import { AuthService } from './services/auth.service.js';
+import { AdminUsersService } from './services/admin-users.service.js';
 import { OtpService } from './services/otp.service.js';
 import { WhatsAppService } from './services/whatsapp.service.js';
 import { WhatsAppCommandService } from './services/whatsapp-command.service.js';
@@ -29,14 +31,21 @@ import { getJwtSecret } from './utils/jwt-config.js';
       imports: [ConfigModule],
       useFactory: (configService: ConfigService) => ({
         secret: getJwtSecret(configService, 'JWT_SECRET'),
-        signOptions: { expiresIn: configService.get('JWT_ACCESS_EXPIRY') || '15m' },
+        signOptions: {
+          expiresIn: configService.get('JWT_ACCESS_EXPIRY') || '15m',
+        },
       }),
       inject: [ConfigService],
     }),
   ],
-  controllers: [AuthController, WhatsAppWebhookController],
+  controllers: [
+    AuthController,
+    AdminUsersController,
+    WhatsAppWebhookController,
+  ],
   providers: [
     AuthService,
+    AdminUsersService,
     OtpService,
     WhatsAppService,
     WhatsAppCommandService,

@@ -55,6 +55,11 @@ try {
         displayName: 'Bisi · demo moderator',
         role: UserRole.MODERATOR,
       },
+      {
+        phone: '+2348000000005',
+        displayName: 'Kemi · demo super admin',
+        role: UserRole.SUPER_ADMIN,
+      },
     ];
     const users: User[] = [];
     for (const person of people) {
@@ -360,7 +365,7 @@ try {
     }
   });
   console.log(
-    'Demo seed complete (existing data preserved). Sign in with +2348000000001 through +2348000000004.',
+    'Demo seed complete (existing data preserved). Sign in with +2348000000001 through +2348000000005.',
   );
 } finally {
   await app.close();
