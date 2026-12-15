@@ -104,7 +104,7 @@ const USE_CASES = [
 const FAQS = [
   {
     q: 'What is "E don happen"?',
-    a: 'A nationwide community alert app for Nigeria. Verify your phone, choose your state and LGA, then follow reports from neighbours around that area.',
+    a: 'A community alert app for Nigeria, starting with Lagos. Verify your phone, choose your area, then follow reports from neighbours around you.',
   },
   {
     q: 'Do I need a NIPOST postcode?',
@@ -144,17 +144,17 @@ export default function Landing() {
           <div>
             <span className="inline-flex items-center gap-2 rounded-full border border-primary/40 bg-primary-soft px-4 py-1.5 text-xs font-bold text-ink">
               <span className="size-1.5 animate-pulse rounded-full bg-primary" />
-              Nationwide · 36 states + FCT · Free during beta
+              Lagos first · Nationwide ready · Free during beta
             </span>
             <h1 className="mt-5 text-4xl font-black leading-[1.05] tracking-tight text-ink sm:text-5xl lg:text-6xl">
-              Something happen?
+              Something happen for Lagos?
               <br />
               <span className="text-primary-dark">E don happen.</span>
             </h1>
             <p className="mt-5 max-w-lg text-base leading-relaxed text-ink-soft sm:text-lg">
-              Know what neighbours are seeing before you step out. Community
-              reports from your street, market and commute — across all 36
-              states and the FCT.
+              Know what neighbours are seeing before you step out. Real-time
+              community reports from your street, market, and commute — starting
+              in Lagos, with coverage across Nigeria.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Link to="/register" className="btn-primary">
@@ -183,7 +183,7 @@ export default function Landing() {
                   <span className="text-sm font-bold text-ink">E don happen</span>
                   <span className="flex items-center gap-1.5 rounded-full bg-primary-soft px-2.5 py-1 text-[10px] font-semibold text-ink">
                     <span className="size-1.5 rounded-full bg-primary" />
-                    Abuja Municipal
+                    Lagos Mainland
                   </span>
                 </div>
                 <div className="space-y-3 p-4">
@@ -262,14 +262,15 @@ export default function Landing() {
         <div className="container-app">
           <div className="mx-auto max-w-2xl text-center">
             <span className="text-xs font-bold uppercase tracking-[0.2em] text-primary-dark">
-              National coverage
+              Coverage
             </span>
             <h2 className="mt-3 text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">
-              Built for the whole country, not one city.
+              Lagos first. Ready for the whole country.
             </h2>
             <p className="mt-4 text-sm leading-relaxed text-ink-soft sm:text-base">
-              Choose from every state, LGA and ward. State and LGA selection
-              works everywhere; postcode lookup adds precision where available.
+              Start with your Lagos area, then expand anywhere in Nigeria. State
+              and LGA selection works everywhere; postcode lookup adds precision
+              where available.
             </p>
           </div>
           <dl className="mt-10 grid gap-4 rounded-3xl bg-white p-6 shadow-lg sm:grid-cols-2 sm:p-8 lg:grid-cols-4">

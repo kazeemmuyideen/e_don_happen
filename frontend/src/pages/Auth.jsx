@@ -302,41 +302,53 @@ export default function Auth({ register = false }) {
   }
 
   return (
-    <section className="bg-primary-soft py-14 sm:py-20">
-      <div className="container-app max-w-lg">
-        <p className="text-sm font-bold text-primary-dark">
-          E don happen · Nigeria
-        </p>
-        <h1 className="mt-3 text-4xl font-extrabold">
-          {register ? 'Join your neighbourhood' : 'Welcome back'}
-        </h1>
-        <p className="mt-3 text-ink-soft">
-          Verify your phone, choose your area, and see what neighbours are
-          reporting.
-        </p>
+    <section className="bg-primary-soft/60 py-12 sm:py-16">
+      <div className="container-app grid max-w-5xl gap-8 lg:grid-cols-[1fr_1.05fr] lg:items-start">
+        <div className="pt-2">
+          <p className="inline-flex items-center gap-2 rounded-full border border-primary/30 bg-white px-3 py-1 text-xs font-bold text-primary-dark">
+            <span className="size-1.5 rounded-full bg-primary" />
+            Lagos first · Nationwide ready
+          </p>
+          <h1 className="mt-4 text-4xl font-extrabold tracking-tight sm:text-5xl">
+            {register ? 'Join your neighbourhood' : 'Welcome back'}
+          </h1>
+          <p className="mt-3 max-w-md text-base leading-relaxed text-ink-soft">
+            Verify your phone, pick your Lagos area (or anywhere in Nigeria), and
+            see what neighbours are reporting.
+          </p>
+          <div className="mt-6 space-y-3 text-sm text-ink-soft">
+            <p className="flex items-start gap-2"><span className="mt-1 size-1.5 rounded-full bg-primary" />Phone verification, no password.</p>
+            <p className="flex items-start gap-2"><span className="mt-1 size-1.5 rounded-full bg-primary" />Public reports show area-level location only.</p>
+            <p className="flex items-start gap-2"><span className="mt-1 size-1.5 rounded-full bg-primary" />Not an emergency service — call 112 for emergencies.</p>
+          </div>
+        </div>
+        <div>
         {DEMO_MODE && !register && (
-          <div className="mt-5 flex flex-wrap gap-2">
-            {[
-              ['Ada', '1'],
-              ['Tunde', '2'],
-              ['Zainab', '3'],
-              ['Moderator', '4'],
-            ].map(([label, id]) => (
-              <button
-                type="button"
-                key={id}
-                className="rounded-full border border-ink/15 bg-white px-3 py-2 text-xs font-semibold"
-                onClick={() => {
-                  resetFlow();
-                  setPhone(`+234800000000${id}`);
-                }}
-              >
-                {label} | sample account
-              </button>
-            ))}
+          <div className="mt-6 rounded-2xl border border-ink/10 bg-white/80 p-4">
+            <p className="text-xs font-bold uppercase tracking-wide text-ink-soft">Demo accounts</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {[
+                ['Ada', '1'],
+                ['Tunde', '2'],
+                ['Zainab', '3'],
+                ['Moderator', '4'],
+              ].map(([label, id]) => (
+                <button
+                  type="button"
+                  key={id}
+                  className="rounded-full border border-ink/15 bg-white px-3 py-2 text-xs font-semibold hover:bg-primary-soft"
+                  onClick={() => {
+                    resetFlow();
+                    setPhone(`+234800000000${id}`);
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
           </div>
         )}
-        <div className="mt-8 space-y-5 rounded-3xl border border-ink/10 bg-white p-7 shadow-xl">
+        <div className="space-y-5 rounded-3xl border border-ink/10 bg-white p-6 shadow-xl sm:p-7">
           {!sent ? (
             <form onSubmit={sendCode} className="space-y-5" noValidate>
               <p className="text-xs font-bold uppercase tracking-wider text-primary-dark">
@@ -416,31 +428,36 @@ export default function Auth({ register = false }) {
                 )}
               </label>
               {register && (
-                <label className="flex gap-2 text-xs leading-relaxed text-ink-soft">
-                  <input
-                    type="checkbox"
-                    checked={consent}
-                    onChange={(e) => {
-                      setConsent(e.target.checked);
-                      clearField('consent');
-                    }}
-                    aria-invalid={Boolean(errors.consent)}
-                    aria-describedby={
-                      errors.consent ? 'auth-consent-error' : undefined
-                    }
-                  />
-                  I understand reports are community observations. They are not
-                  official facts and E don happen does not send emergency help.
+                <div className="space-y-1">
+                  <label className="flex gap-2 text-xs leading-relaxed text-ink-soft">
+                    <input
+                      type="checkbox"
+                      className="mt-0.5"
+                      checked={consent}
+                      onChange={(e) => {
+                        setConsent(e.target.checked);
+                        clearField('consent');
+                      }}
+                      aria-invalid={Boolean(errors.consent)}
+                      aria-describedby={
+                        errors.consent ? 'auth-consent-error' : undefined
+                      }
+                    />
+                    <span>
+                      I understand reports are community observations, not official
+                      facts, and E don happen does not dispatch emergency help.
+                    </span>
+                  </label>
                   {errors.consent && (
-                    <span
+                    <p
                       id="auth-consent-error"
                       role="alert"
-                      className="block text-red-700"
+                      className="text-xs text-red-700"
                     >
                       {errors.consent}
-                    </span>
+                    </p>
                   )}
-                </label>
+                </div>
               )}
               {error && (
                 <p
@@ -569,6 +586,7 @@ export default function Auth({ register = false }) {
               {register ? 'Sign in' : 'Create an account'}
             </Link>
           </p>
+        </div>
         </div>
       </div>
     </section>

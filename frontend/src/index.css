@@ -20,7 +20,9 @@
   }
 
   body {
-    background-color: var(--color-canvas);
+    background:
+      radial-gradient(1200px 500px at 10% -10%, rgba(25, 184, 75, 0.08), transparent 60%),
+      var(--color-canvas);
     color: var(--color-ink);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
@@ -122,14 +124,20 @@
   padding: 0.75rem 1.5rem;
   font-size: 0.875rem;
   line-height: 1.25rem;
-  font-weight: 600;
+  font-weight: 700;
   background-color: var(--color-primary);
-  color: var(--color-ink);
+  color: #0b2a16;
+  box-shadow: 0 8px 20px rgba(25, 184, 75, 0.18);
   transition-duration: 200ms;
   outline: none;
 
   &:hover {
-    background-color: var(--color-primary-dark);
+    background-color: #14a743;
+    transform: translateY(-1px);
+  }
+
+  &:active {
+    transform: translateY(0);
   }
 
   &:focus-visible {
@@ -141,6 +149,7 @@
   &:disabled {
     cursor: not-allowed;
     opacity: 0.6;
+    box-shadow: none;
   }
 }
 

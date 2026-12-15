@@ -53,8 +53,8 @@ export default function Footer() {
           <div>
             <Logo className="brightness-0 invert" />
             <p className="mt-4 max-w-xs text-sm leading-relaxed text-white/60">
-              Community reports from your street, market and commute. Built for
-              all 36 states and the FCT.
+              Community reports from your street, market and commute. Starting in
+              Lagos, ready for every state in Nigeria.
             </p>
             <div className="mt-5 flex gap-3">
               {SOCIALS.map((social) => (
