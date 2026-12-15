@@ -73,7 +73,7 @@ export default function CommunityPanel({ area, location, profile, onProfileChang
           longitude: Number(location.longitude),
         }
       : null;
-  const areaLabel = location?.lgaName || area || 'Nigeria';
+  const areaLabel = location?.lgaName || area || 'Lagos';
   const isAdmin =
     detail &&
     (detail.adminId === profile?.id || ADMIN_ROLES.includes(profile?.role));

@@ -61,7 +61,7 @@ export default function SosPanel({ area, location, profile, focusSosId }) {
   }, [location]);
 
   const selectedArea = sosAreas[0] || location;
-  const areaLabel = selectedArea?.lgaName || area || 'Nigeria';
+  const areaLabel = selectedArea?.lgaName || area || 'Lagos';
 
   const load = useCallback(async () => {
     const [myRequests, dispatched] = await Promise.all([

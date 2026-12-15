@@ -213,7 +213,7 @@ export default function LiveMapPanel({ areas = [], locations = [], primary = nul
       ? locations.map((item) => item.lgaName).join(', ')
       : areas.length
         ? areas.join(', ')
-        : 'Nigeria';
+        : 'Lagos';
   const hasAreaScope = Boolean(primaryPoint || locations.length || areas.length);
 
   return (
@@ -224,7 +224,7 @@ export default function LiveMapPanel({ areas = [], locations = [], primary = nul
           <p className="mt-1 text-sm text-ink-soft">
             {hasAreaScope
               ? `Approximate centres around ${centerLabel} within ${radius} km.`
-              : 'Approximate public reports across Nigeria.'}
+              : 'Approximate public reports across Lagos and nearby areas.'}
           </p>
         </div>
         <button
