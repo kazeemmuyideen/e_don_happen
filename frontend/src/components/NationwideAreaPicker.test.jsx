@@ -30,15 +30,13 @@ describe('NationwideAreaPicker', () => {
     fetchLgas.mockResolvedValue([ikeja]);
   });
 
-  it('loads LGAs after a state is selected and adds a fallback area', async () => {
+  it('defaults to Lagos and adds a selected LGA', async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
 
     render(<NationwideAreaPicker value={[]} onChange={onChange} />);
 
     await screen.findByRole('option', { name: 'Lagos' });
-    await user.selectOptions(screen.getByLabelText('State'), '24');
-
     const ikejaButton = await screen.findByRole('button', { name: 'Ikeja' });
     await user.click(ikejaButton);
 

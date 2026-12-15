@@ -4,6 +4,8 @@ import { fetchLgas, fetchStates, toNationalArea } from '../lib/geography.js';
 const field =
   'w-full rounded-xl border border-ink/15 bg-white px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-primary';
 
+const DEFAULT_STATE_CODE = '24';
+
 export default function NationwideAreaPicker({
   value = [],
   onChange,
@@ -11,7 +13,7 @@ export default function NationwideAreaPicker({
   label = 'State and LGA',
 }) {
   const [states, setStates] = useState([]);
-  const [stateCode, setStateCode] = useState(value[0]?.stateCode || '');
+  const [stateCode, setStateCode] = useState(value[0]?.stateCode || DEFAULT_STATE_CODE);
   const [lgas, setLgas] = useState([]);
   const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(true);

@@ -103,10 +103,18 @@ export default function Dashboard() {
   const reportParam = params.get('report');
   const focusSosId = params.get('sos');
 
+  const defaultNationalArea = {
+    stateCode: '24',
+    stateName: 'Lagos',
+    lgaId: '24-15',
+    lgaName: 'Lagos Mainland',
+    latitude: 6.500481,
+    longitude: 3.381052,
+  };
   const [profile, setProfile] = useState(null);
   const [areas, setAreas] = useState([]);
-  const [nationalAreas, setNationalAreas] = useState([]);
-  const area = nationalAreas[0]?.lgaName || areas[0] || 'Nigeria';
+  const [nationalAreas, setNationalAreas] = useState([defaultNationalArea]);
+  const area = nationalAreas[0]?.lgaName || areas[0] || 'Lagos';
   const [feedPostcode, setFeedPostcode] = useState(null);
   const [reportPostcode, setReportPostcode] = useState(null);
   const [preferencesPostcode, setPreferencesPostcode] = useState(null);
@@ -708,7 +716,7 @@ export default function Dashboard() {
             reportPostcode?.area ||
             primaryNational?.lgaName ||
             legacyArea ||
-            'Nigeria',
+            'Lagos',
           radius: 1000,
           ...(hasResolvedPoint(reportPostcode)
             ? {}
@@ -930,7 +938,7 @@ export default function Dashboard() {
           </label>
           <CategoryBadge category={item.category} />
           <span className="text-xs font-bold text-ink-soft">
-            {item.areaName || 'Nigeria'}
+            {item.areaName || 'Lagos'}
           </span>
           <StatusBadge state={item.currentState} />
           {item.flagCount > 0 && (
@@ -968,7 +976,7 @@ export default function Dashboard() {
         <div className="flex flex-wrap items-center gap-2">
           <CategoryBadge category={report.category} />
           <span className="text-xs font-bold text-ink-soft">
-            {report.areaName || report.metadata?.areaName || 'Nigeria'}
+            {report.areaName || report.metadata?.areaName || 'Lagos'}
             {(report.postcodeArea ||
               (report.postcode
                 ? formatPostcodeInput(report.postcode)
@@ -1457,7 +1465,7 @@ export default function Dashboard() {
                   {reportPostcode?.area ||
                     nationalAreas.map((item) => item.lgaName).join(', ') ||
                     areas.join(', ') ||
-                    'Nigeria'}{' '}
+                    'Lagos'}{' '}
                   | approximate location | {categoryMeta(form.category).label} | Unverified
                 </div>
                 <button disabled={busy} className="btn-primary">
@@ -1710,7 +1718,7 @@ export default function Dashboard() {
                           }),
                         ),
                       );
-                    }, `Saved ${preferencesPostcode?.area || nationalAreas.map((item) => item.lgaName).join(', ') || areas.join(', ') || 'Nigeria'} within ${radius} km for enabled notifications.`)
+                    }, `Saved ${preferencesPostcode?.area || nationalAreas.map((item) => item.lgaName).join(', ') || areas.join(', ') || 'Lagos'} within ${radius} km for enabled notifications.`)
                   }
                 >
                   Save location and radius

@@ -23,8 +23,8 @@ const STEPS = [
 
 const FEATURES = [
   {
-    title: 'Every state and LGA',
-    text: 'All 36 states, FCT and 774 LGAs are covered from day one. No Lagos-only waitlist.',
+    title: 'Lagos first, nationwide ready',
+    text: 'Built around Lagos neighbourhoods first, with coverage for all 36 states, the FCT, and 774 LGAs when you need it.',
     icon: <path d="M12 21s7-5.5 7-11a7 7 0 1 0-14 0c0 5.5 7 11 7 11z" />,
   },
   {
@@ -80,9 +80,9 @@ const FEATURES = [
 ]
 
 const COVERAGE = [
+  { value: 'Lagos', label: 'Primary focus' },
   { value: '36 + FCT', label: 'States covered' },
   { value: '774', label: 'Local governments' },
-  { value: '8,809', label: 'Wards' },
   { value: 'Free', label: 'During beta' },
 ]
 

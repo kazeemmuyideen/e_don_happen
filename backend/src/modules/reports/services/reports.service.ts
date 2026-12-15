@@ -199,7 +199,7 @@ export class ReportsService {
         report.metadata?.areaName ||
         report.metadata?.lgaName ||
         report.metadata?.stateName ||
-        'Nigeria',
+        'Lagos',
       stateCode: report.stateCode ?? report.metadata?.stateCode,
       stateName: report.metadata?.stateName,
       lgaId: report.lgaId ?? report.metadata?.lgaId,

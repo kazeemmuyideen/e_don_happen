@@ -4,7 +4,7 @@ import PostcodeFinder from './PostcodeFinder.jsx';
 export default function LocationSetup({
   id,
   title = 'Your area',
-  description = 'Choose your state and LGA. You can add a postcode if you know it — postcodes are optional.',
+  description = 'Start with your Lagos LGA, or choose any other state. You can add a postcode if you know it — postcodes are optional.',
   areas,
   onAreasChange,
   postcode,
