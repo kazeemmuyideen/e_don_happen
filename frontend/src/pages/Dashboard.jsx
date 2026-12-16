@@ -1401,7 +1401,7 @@ export default function Dashboard() {
                   <>
                     <PanelError error={errors.feed} onRetry={fetchFeed} />
                     {loading.feed && !loaded.feed ? (
-                      <Skeleton label="Loading the national feed" />
+                      <Skeleton label="Loading nearby reports" />
                     ) : items.length ? (
                       items.map(card)
                     ) : errors.feed ? null : (

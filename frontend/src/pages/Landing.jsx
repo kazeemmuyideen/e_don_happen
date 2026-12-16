@@ -12,7 +12,7 @@ const STEPS = [
   {
     number: '02',
     title: 'Choose your area',
-    text: 'Pick your state and LGA from all 36 states and FCT. Know your postcode? Add it for extra precision.',
+    text: 'Start with your Lagos LGA, or pick anywhere across Nigeria. Add a postcode only if you want extra precision.',
   },
   {
     number: '03',
@@ -168,11 +168,9 @@ export default function Landing() {
               </a>
             </div>
             <div className="mt-7 flex flex-wrap gap-x-4 gap-y-2 text-xs font-semibold text-ink-soft">
-              <span>Phone verified</span>
-              <span aria-hidden className="text-ink/20">|</span>
-              <span>Approximate locations only</span>
-              <span aria-hidden className="text-ink/20">|</span>
-              <span>No emergency dispatch</span>
+              <span className="inline-flex items-center gap-1.5"><span className="size-1.5 rounded-full bg-primary" />Phone verified</span>
+              <span className="inline-flex items-center gap-1.5"><span className="size-1.5 rounded-full bg-primary" />Approximate locations only</span>
+              <span className="inline-flex items-center gap-1.5"><span className="size-1.5 rounded-full bg-primary" />No emergency dispatch</span>
             </div>
           </div>
 
