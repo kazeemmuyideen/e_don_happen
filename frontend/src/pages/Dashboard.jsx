@@ -906,8 +906,25 @@ export default function Dashboard() {
 
   function emptyState() {
     return (
-      <div className={`${panel} py-12 text-center`}>
-        <h3 className="text-lg font-bold">Nothing here yet</h3>
+      <div className={`${panel} py-14 text-center`}>
+        <span
+          aria-hidden
+          className="mx-auto grid size-14 place-items-center rounded-2xl bg-primary-soft"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            className="size-7 text-primary-dark"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <circle cx="12" cy="12" r="9" />
+            <path d="M12 8v5M12 16h.01" />
+          </svg>
+        </span>
+        <h3 className="mt-4 text-lg font-bold">Nothing here yet</h3>
         <p className="mx-auto mt-2 max-w-sm text-sm text-ink-soft">
           No public reports match this area and category. Be the first
           neighbour to share what you saw.
@@ -925,7 +942,10 @@ export default function Dashboard() {
 
   function queueCard(item) {
     return (
-      <article key={item.id} className={panel}>
+      <article
+        key={item.id}
+        className={`${panel} transition hover:border-primary/40 hover:shadow-md`}
+      >
         <div className="flex flex-wrap items-center gap-2">
           <label className="flex items-center gap-2 rounded-full border border-ink/10 px-3 py-1 text-xs font-bold">
             <input
@@ -972,7 +992,10 @@ export default function Dashboard() {
   function card(report) {
     const own = report.reporterId === profile?.id;
     return (
-      <article key={report.id} className={panel}>
+      <article
+        key={report.id}
+        className={`${panel} transition hover:border-primary/40 hover:shadow-md`}
+      >
         <div className="flex flex-wrap items-center gap-2">
           <CategoryBadge category={report.category} />
           <span className="text-xs font-bold text-ink-soft">

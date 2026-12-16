@@ -112,8 +112,8 @@ export default function DashboardNav({ tabs, tab, onChange, unread = 0 }) {
             aria-current={tab === item ? 'page' : undefined}
             className={`shrink-0 rounded-full px-5 py-2.5 text-sm font-bold transition ${
               tab === item
-                ? 'bg-ink text-white shadow-sm'
-                : 'bg-white text-ink hover:bg-primary-soft'
+                ? 'bg-ink text-white shadow-sm ring-1 ring-ink'
+                : 'border border-ink/10 bg-white text-ink-soft hover:border-primary/40 hover:bg-primary-soft hover:text-ink'
             }`}
             onClick={() => onChange(item)}
           >

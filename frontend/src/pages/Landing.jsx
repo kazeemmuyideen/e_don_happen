@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import AccordionItem from '../components/AccordionItem.jsx'
 import FeatureCard from '../components/FeatureCard.jsx'
 import SafetyNotice from '../components/SafetyNotice.jsx'
+import TestimonialCard from '../components/TestimonialCard.jsx'
 
 const STEPS = [
   {
@@ -90,14 +91,57 @@ const USE_CASES = [
   {
     title: 'For your street',
     text: 'Power cuts, water interruptions, security concerns and estate notices from people close by.',
+    icon: (
+      <>
+        <path d="M3 11.5 12 4l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" />
+      </>
+    ),
   },
   {
     title: 'For the market',
     text: 'Fire, flooding, road closures and crowd movements that affect traders and shoppers.',
+    icon: (
+      <>
+        <path d="M4 7h16l-1.5 12.5a1 1 0 0 1-1 .5H6.5a1 1 0 0 1-1-.5z" />
+        <path d="M8 7a4 4 0 0 1 8 0" />
+      </>
+    ),
   },
   {
     title: 'For your commute',
     text: 'Traffic, accidents, weather and transport delays before you leave the house.',
+    icon: (
+      <>
+        <path d="M5 16V9.5L6.7 5h10.6L19 9.5V16" />
+        <path d="M3 16h18" />
+        <circle cx="7.5" cy="17.5" r="1.5" />
+        <circle cx="16.5" cy="17.5" r="1.5" />
+      </>
+    ),
+  },
+]
+
+const TESTIMONIALS = [
+  {
+    quote:
+      'I check the feed before I leave for the market. When the road was flooded, neighbours had already posted it.',
+    name: 'Adaeze O.',
+    role: 'Resident, Lagos Mainland',
+    initials: 'AO',
+  },
+  {
+    quote:
+      'We confirm each other’s reports, so I know what is real before I panic or reroute my trip.',
+    name: 'Chinedu K.',
+    role: 'Resident, Ikeja',
+    initials: 'CK',
+  },
+  {
+    quote:
+      'Simple to post, easy to read. My estate group now shares power and water updates here first.',
+    name: 'Funke A.',
+    role: 'Community admin, Surulere',
+    initials: 'FA',
   },
 ]
 
@@ -326,10 +370,49 @@ export default function Landing() {
           </div>
           <div className="mt-10 grid gap-6 md:grid-cols-3">
             {USE_CASES.map((item) => (
-              <article key={item.title} className="rounded-3xl border border-ink/10 bg-primary-soft/50 p-6">
-                <h3 className="text-lg font-bold text-ink">{item.title}</h3>
+              <article
+                key={item.title}
+                className="group rounded-3xl border border-ink/10 bg-primary-soft/50 p-6 transition hover:-translate-y-1 hover:border-primary/40 hover:bg-primary-soft hover:shadow-lg"
+              >
+                <span className="grid size-11 place-items-center rounded-xl bg-white text-primary-dark shadow-sm transition group-hover:bg-primary group-hover:text-ink">
+                  <svg
+                    viewBox="0 0 24 24"
+                    className="size-6"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden
+                  >
+                    {item.icon}
+                  </svg>
+                </span>
+                <h3 className="mt-4 text-lg font-bold text-ink">{item.title}</h3>
                 <p className="mt-2 text-sm leading-relaxed text-ink-soft">{item.text}</p>
               </article>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="bg-white py-16 sm:py-20">
+        <div className="container-app">
+          <div className="mx-auto max-w-2xl text-center">
+            <span className="text-xs font-bold uppercase tracking-[0.2em] text-primary-dark">
+              From the community
+            </span>
+            <h2 className="mt-3 text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">
+              Neighbours already talking.
+            </h2>
+            <p className="mt-4 text-sm leading-relaxed text-ink-soft sm:text-base">
+              Real stories from people using E don happen to stay informed around
+              their area.
+            </p>
+          </div>
+          <div className="mt-12 grid gap-6 md:grid-cols-3">
+            {TESTIMONIALS.map((item) => (
+              <TestimonialCard key={item.name} {...item} />
             ))}
           </div>
         </div>
