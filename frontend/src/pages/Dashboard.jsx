@@ -1593,10 +1593,37 @@ export default function Dashboard() {
                           </article>
                         ))
                       ) : (
-                        <p className="py-10 text-center text-ink-soft">
-                          No matching reports yet. Save your preferences, then
-                          publish from a second account.
-                        </p>
+                        <div className="py-10 text-center">
+                          <span
+                            aria-hidden
+                            className="mx-auto grid size-12 place-items-center rounded-2xl bg-primary-soft"
+                          >
+                            <svg
+                              viewBox="0 0 24 24"
+                              className="size-6 text-primary-dark"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="1.8"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                            >
+                              <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" />
+                              <path d="M10 21h4" />
+                            </svg>
+                          </span>
+                          <p className="mt-3 font-bold">Your inbox is quiet</p>
+                          <p className="mx-auto mt-1 max-w-sm text-sm text-ink-soft">
+                            Turn on your alert preferences and publish a report
+                            to start receiving updates for your area.
+                          </p>
+                          <button
+                            type="button"
+                            className="btn-outline mt-4"
+                            onClick={() => changeTab('Preferences')}
+                          >
+                            Set alert preferences
+                          </button>
+                        </div>
                       )}
                     </div>
                   </>

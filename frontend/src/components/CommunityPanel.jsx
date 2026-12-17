@@ -551,7 +551,7 @@ export default function CommunityPanel({ area, location, profile, onProfileChang
                           className="block break-all font-bold text-primary underline"
                           href={payment.authorizationUrl}
                           target="_blank"
-                          rel="noreferrer"
+                          rel="noopener noreferrer"
                         >
                           Open payment authorization link (opens in a new tab)
                         </a>

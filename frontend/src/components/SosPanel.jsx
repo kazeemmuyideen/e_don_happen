@@ -538,7 +538,7 @@ export default function SosPanel({ area, location, profile, focusSosId }) {
                       className="btn-outline"
                       href={link}
                       target="_blank"
-                      rel="noreferrer"
+                      rel="noopener noreferrer"
                     >
                       Open map (opens in a new tab)
                     </a>
