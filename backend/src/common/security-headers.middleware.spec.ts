@@ -37,6 +37,7 @@ describe('securityHeaders', () => {
     expect(headers['Permissions-Policy']).toContain('camera=()');
     expect(headers['Permissions-Policy']).toContain('geolocation=(self)');
     expect(headers['Cache-Control']).toBe('no-store');
+    expect(headers['X-Robots-Tag']).toBe('noindex');
     expect(headers['Strict-Transport-Security']).toBeUndefined();
     expect(next).toHaveBeenCalledTimes(1);
   });

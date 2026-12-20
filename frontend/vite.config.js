@@ -39,7 +39,7 @@ export default defineConfig({
         id: '/',
         name: 'E don happen',
         short_name: 'E don happen',
-        description: 'Community reports from your street, market and commute across Nigeria.',
+        description: 'Lagos-first community alerts for your street, market and commute across Nigeria.',
         start_url: '/',
         scope: '/',
         display: 'standalone',

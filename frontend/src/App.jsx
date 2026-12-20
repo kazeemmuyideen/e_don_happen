@@ -29,11 +29,30 @@ function NotFound() {
   );
 }
 
+const PAGE_TITLES = {
+  '/': 'E don happen — see what is happening around you',
+  '/register': 'Join free · E don happen',
+  '/login': 'Log in · E don happen',
+  '/dashboard': 'Dashboard · E don happen',
+  '/privacy': 'Privacy policy · E don happen',
+  '/terms': 'Terms of service · E don happen',
+};
+
 export default function App() {
   const { hash, pathname } = useLocation();
   const [updateAvailable, setUpdateAvailable] = useState(
     () => Boolean(window.__PWA_UPDATE__),
   );
+
+  useEffect(() => {
+    document.title = PAGE_TITLES[pathname] ?? 'Page not found · E don happen';
+  }, [pathname]);
+
+  useEffect(() => {
+    if (hash) return undefined;
+    window.scrollTo(0, 0);
+    return undefined;
+  }, [pathname, hash]);
 
   useEffect(() => {
     const onUpdate = (event) => {
