@@ -198,7 +198,7 @@ export default function OpsPanel() {
         summary: incident.summary,
         severity: incident.severity,
         status: incident.status,
-        ...(current[incident.id] || {}),
+        ...(current[incident.id]),
         [key]: value,
       },
     }));

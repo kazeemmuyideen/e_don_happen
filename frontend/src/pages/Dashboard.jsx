@@ -324,11 +324,6 @@ export default function Dashboard() {
     [navigate],
   );
 
-  const changeAreas = useCallback((value) => {
-    initialized.current = true;
-    setAreas(value);
-  }, []);
-
   const fetchProfile = useCallback(async () => {
     const id = begin('profile');
     setPanelLoading('profile', true);

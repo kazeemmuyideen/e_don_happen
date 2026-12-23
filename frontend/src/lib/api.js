@@ -167,7 +167,7 @@ async function fetchOnce(path, options, retry, current) {
     signal,
     body,
     headers,
-    retryDelay,
+    retryDelay: _retryDelay,
     ...rest
   } = options;
   const method = String(rest.method || 'GET').toUpperCase();
