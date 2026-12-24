@@ -1,5 +1,5 @@
 export function reportUrl(reportId) {
-  const path = `/dashboard?report=${encodeURIComponent(reportId)}`;
+  const path = `/r/${encodeURIComponent(reportId)}`;
   if (typeof window === 'undefined') return path;
   return new URL(path, window.location.origin).toString();
 }

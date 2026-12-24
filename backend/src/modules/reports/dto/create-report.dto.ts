@@ -118,6 +118,15 @@ export class CreateReportDto {
   @ArrayMaxSize(10)
   @IsString({ each: true })
   evidenceReferences?: string[];
+
+  @ApiPropertyOptional({
+    example: false,
+    description:
+      'Hide the reporter identity from public feed and detail responses',
+  })
+  @IsOptional()
+  @IsBoolean()
+  anonymous?: boolean;
 }
 
 export class UpdateReportDto {

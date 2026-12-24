@@ -48,8 +48,19 @@ export class NotificationsController {
 
   @Get('inbox')
   @Roles(...Object.values(UserRole))
-  async inbox(@CurrentUserId() userId: string) {
-    return this.notificationsService.getDeliveriesByRecipient(userId);
+  async inbox(
+    @CurrentUserId() userId: string,
+    @Query('cursor') cursor?: string,
+    @Query('limit') limit?: string,
+  ) {
+    const parsedLimit = limit ? Number(limit) : undefined;
+    return this.notificationsService.getInbox(userId, {
+      cursor: cursor || undefined,
+      limit:
+        Number.isFinite(parsedLimit) && parsedLimit !== undefined
+          ? parsedLimit
+          : undefined,
+    });
   }
 
   @Put('inbox/:id/read')

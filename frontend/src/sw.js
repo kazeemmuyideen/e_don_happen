@@ -31,6 +31,34 @@ registerRoute(
   ({ url }) => url.pathname === '/api' || url.pathname.startsWith('/api/'),
   ({ request }) => fetch(request),
 );
+
+// Cache map tiles for repeat visits; they are public, immutable-ish assets.
+const TILE_CACHE = 'signal-tiles-v1';
+registerRoute(
+  ({ url }) => url.hostname.endsWith('tile.openstreetmap.org'),
+  async ({ request }) => {
+    const cache = await caches.open(TILE_CACHE);
+    const cached = await cache.match(request);
+    if (cached) return cached;
+    const response = await fetch(request);
+    if (response.ok) cache.put(request, response.clone());
+    return response;
+  },
+);
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches
+      .keys()
+      .then((keys) =>
+        Promise.all(
+          keys
+            .filter((key) => key.startsWith('signal-tiles-') && key !== TILE_CACHE)
+            .map((key) => caches.delete(key)),
+        ),
+      ),
+  );
+});
 // Cache the application shell only. Authenticated API responses stay network-only.
 registerRoute(
   new NavigationRoute(createHandlerBoundToURL('/index.html'), {

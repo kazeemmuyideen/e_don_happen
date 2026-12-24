@@ -63,6 +63,9 @@ export class Report {
   @Column({ type: 'int', name: 'disputes_count', default: 0 })
   disputesCount: number;
 
+  @Column({ type: 'boolean', default: false })
+  anonymous: boolean;
+
   @ManyToOne('User', 'reports')
   @JoinColumn({ name: 'reporter_id' })
   reporter: any;

@@ -1,14 +1,36 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { session } from '../lib/api.js';
+import { LANGUAGES, useI18n } from '../i18n/index.jsx';
 import Logo from './Logo.jsx';
 
 const NAV_LINKS = [
-  { label: 'Home', to: '/#hero' },
-  { label: 'How it works', to: '/#how-it-works' },
-  { label: 'Features', to: '/#features' },
-  { label: 'FAQ', to: '/#faq' },
+  { labelKey: 'nav.home', to: '/#hero' },
+  { labelKey: 'nav.how', to: '/#how-it-works' },
+  { labelKey: 'nav.features', to: '/#features' },
+  { labelKey: 'nav.faq', to: '/#faq' },
 ];
+
+function LanguageSelect({ className = '' }) {
+  const { lang, setLang } = useI18n();
+  return (
+    <label className={className}>
+      <span className="sr-only">Language</span>
+      <select
+        aria-label="Language"
+        value={lang}
+        onChange={(event) => setLang(event.target.value)}
+        className="rounded-full border border-ink/10 bg-white px-2 py-1.5 text-xs font-semibold text-ink-soft"
+      >
+        {LANGUAGES.map((language) => (
+          <option key={language.code} value={language.code}>
+            {language.label}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
 
 function useInstallPrompt() {
   const [deferredPrompt, setDeferredPrompt] = useState(null);
@@ -33,6 +55,7 @@ function useInstallPrompt() {
 }
 
 export default function Navbar() {
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const menuButton = useRef(null);
   const { canInstall, install } = useInstallPrompt();
@@ -72,12 +95,13 @@ export default function Navbar() {
               onClick={close}
               className="rounded-full px-3 py-2 text-sm font-medium text-ink-soft transition hover:bg-ink/5 hover:text-ink"
             >
-              {link.label}
+              {t(link.labelKey)}
             </Link>
           ))}
         </div>
 
         <div className="hidden items-center gap-2 md:flex">
+          <LanguageSelect />
           {canInstall && (
             <button
               type="button"
@@ -85,21 +109,21 @@ export default function Navbar() {
               aria-label="Install E don happen app"
               className="btn-ghost text-sm"
             >
-              Install app
+              {t('nav.install')}
             </button>
           )}
           {signedIn && (
             <NavLink to="/dashboard" className="btn-ghost text-sm">
-              Dashboard
+              {t('nav.dashboard')}
             </NavLink>
           )}
           {!signedIn && (
             <>
               <NavLink to="/login" className="btn-ghost text-sm">
-                Login
+                {t('nav.login')}
               </NavLink>
               <NavLink to="/register" className="btn-primary text-sm">
-                Join free
+                {t('nav.join')}
               </NavLink>
             </>
           )}
@@ -143,9 +167,12 @@ export default function Navbar() {
               onClick={close}
               className="rounded-xl px-3 py-3 text-sm font-medium text-ink-soft hover:bg-ink/5"
             >
-              {link.label}
+              {t(link.labelKey)}
             </Link>
           ))}
+          <div className="px-3 pt-2">
+            <LanguageSelect className="block" />
+          </div>
         </div>
         <div className="mt-4 flex flex-col gap-2">
           {canInstall && (
@@ -154,12 +181,12 @@ export default function Navbar() {
               onClick={install}
               className="btn-outline w-full text-sm"
             >
-              Install app
+              {t('nav.install')}
             </button>
           )}
           {signedIn && (
             <Link to="/dashboard" onClick={close} className="btn-outline">
-              Dashboard
+              {t('nav.dashboard')}
             </Link>
           )}
           {!signedIn && (
@@ -169,14 +196,14 @@ export default function Navbar() {
                 onClick={close}
                 className="btn-outline w-full text-sm"
               >
-                Login
+                {t('nav.login')}
               </Link>
               <Link
                 to="/register"
                 onClick={close}
                 className="btn-primary w-full text-sm"
               >
-                Join free
+                {t('nav.join')}
               </Link>
             </>
           )}

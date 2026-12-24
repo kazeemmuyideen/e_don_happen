@@ -21,6 +21,10 @@ import {
   NotificationSubscriptionResponseDto,
   SubscriptionAreaResponse,
 } from './dto/notification-subscription-response.dto.js';
+import {
+  decodeInboxCursor,
+  encodeInboxCursor,
+} from './utils/inbox-cursor.js';
 
 export interface EnqueueNotificationParams {
   incidentIdOrSosId: string;
@@ -364,6 +368,32 @@ export class NotificationsService {
     recipientId: string,
   ): Promise<NotificationDelivery[]> {
     return this.notificationsRepository.findDeliveriesByRecipient(recipientId);
+  }
+
+  async getInbox(
+    recipientId: string,
+    options: { cursor?: string; limit?: number } = {},
+  ): Promise<{ items: NotificationDelivery[]; nextCursor: string | null }> {
+    const limit = Math.min(Math.max(options.limit ?? 20, 1), 50);
+    const cursor = options.cursor ? decodeInboxCursor(options.cursor) : undefined;
+    const rows = await this.notificationsRepository.findDeliveriesPage(
+      recipientId,
+      cursor,
+      limit,
+    );
+    const hasMore = rows.length > limit;
+    const items = hasMore ? rows.slice(0, limit) : rows;
+    const last = items[items.length - 1];
+    return {
+      items,
+      nextCursor:
+        hasMore && last
+          ? encodeInboxCursor({
+              createdAt: last.createdAt.toISOString(),
+              id: last.id,
+            })
+          : null,
+    };
   }
 
   async filterDeliveries(

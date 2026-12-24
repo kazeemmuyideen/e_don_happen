@@ -251,6 +251,26 @@ export class NotificationsRepository {
     });
   }
 
+  async findDeliveriesPage(
+    recipientId: string,
+    cursor: { createdAt: string; id: string } | undefined,
+    limit: number,
+  ): Promise<NotificationDelivery[]> {
+    const qb = this.deliveryRepo
+      .createQueryBuilder('d')
+      .where('d.recipientId = :recipientId', { recipientId })
+      .orderBy('d.createdAt', 'DESC')
+      .addOrderBy('d.id', 'DESC')
+      .take(limit + 1);
+    if (cursor) {
+      qb.andWhere(
+        '(d.createdAt < :cursorCreatedAt OR (d.createdAt = :cursorCreatedAt AND d.id < :cursorId))',
+        { cursorCreatedAt: cursor.createdAt, cursorId: cursor.id },
+      );
+    }
+    return qb.getMany();
+  }
+
   async countRecentDeliveries(
     recipientId: string,
     incidentIdOrSosId: string,

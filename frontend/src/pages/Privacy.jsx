@@ -6,6 +6,7 @@ const SECTIONS = [
     body: [
       'Your phone number (used only for verification and sign-in), your display name, and the state, LGA, postcode, or approximate coordinates you choose when setting up alerts or publishing a report.',
       'Reports you publish are public at area level. Public reports never show your building address or phone number.',
+      'You can choose to post a report anonymously. Other residents then see it without your name; moderators can still see who posted for safety review.',
       'We also keep basic security data such as device identifiers and request logs to prevent abuse.',
     ],
   },

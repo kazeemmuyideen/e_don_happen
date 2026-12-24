@@ -12,7 +12,9 @@ import {
   ParseUUIDPipe,
 } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
+import { OptionalAuthGuard } from '../../../common/guards/optional-jwt-auth.guard.js';
 import { FeedQueryDto } from '../dto/feed-query.dto.js';
+import { LeaderboardQueryDto } from '../dto/leaderboard-query.dto.js';
 import { MapPointsQueryDto } from '../dto/map-points-query.dto.js';
 import { MyReportsQueryDto } from '../dto/my-reports-query.dto.js';
 import { ReportsService } from '../services/reports.service.js';
@@ -36,8 +38,9 @@ export class ReportsController {
   }
 
   @Get()
-  async getFeed(@Query() query: FeedQueryDto) {
-    return this.reportsService.getFeed(query);
+  @UseGuards(OptionalAuthGuard)
+  async getFeed(@Request() req: any, @Query() query: FeedQueryDto) {
+    return this.reportsService.getFeed(query, req.user?.id);
   }
 
   @Get('map-points')
@@ -51,9 +54,20 @@ export class ReportsController {
     return this.reportsService.getMyReports(req.user.id, query);
   }
 
+  @Get('leaderboard')
+  async leaderboard(@Query() query: LeaderboardQueryDto) {
+    return this.reportsService.leaderboard({
+      lgaId: query.lgaId,
+      stateCode: query.stateCode,
+      days: query.days,
+      limit: query.limit,
+    });
+  }
+
   @Get(':id')
-  async getReport(@Param('id', ParseUUIDPipe) id: string) {
-    return this.reportsService.getReport(id);
+  @UseGuards(OptionalAuthGuard)
+  async getReport(@Request() req: any, @Param('id', ParseUUIDPipe) id: string) {
+    return this.reportsService.getReport(id, req.user?.id);
   }
 
   @Put(':id')
@@ -73,6 +87,12 @@ export class ReportsController {
     @Body() confirmationDto: ConfirmationDto,
   ) {
     return this.reportsService.addConfirmation(req.user.id, confirmationDto);
+  }
+
+  @Post(':id/recheck')
+  @UseGuards(AuthGuard('jwt'))
+  async recheckReport(@Request() req: any, @Param('id', ParseUUIDPipe) id: string) {
+    return this.reportsService.recheckReport(req.user.id, id);
   }
 
   @Delete(':id')

@@ -7,6 +7,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { NotificationsController } from './notifications.controller.js';
 import { NotificationsService } from './notifications.service.js';
 import { NotificationsRepository } from './repositories/notifications.repository.js';
+import { DigestService } from './digest.service.js';
 import { NotificationSubscription } from './entities/notification-subscription.entity.js';
 import { NotificationSubscriptionArea } from './entities/notification-subscription-area.entity.js';
 import { NotificationDelivery } from './entities/notification-delivery.entity.js';
@@ -22,7 +23,12 @@ import { NotificationDelivery } from './entities/notification-delivery.entity.js
     ]),
   ],
   controllers: [NotificationsController, WebPushController],
-  providers: [NotificationsService, NotificationsRepository, WebPushService],
+  providers: [
+    NotificationsService,
+    NotificationsRepository,
+    WebPushService,
+    DigestService,
+  ],
   exports: [NotificationsService, NotificationsRepository],
 })
 export class NotificationsModule {}

@@ -13,8 +13,8 @@ afterEach(() => {
 });
 
 describe('share helpers', () => {
-  it('builds a dashboard report link', () => {
-    expect(reportUrl('abc 123')).toBe('http://localhost:3000/dashboard?report=abc%20123');
+  it('builds a shareable report link', () => {
+    expect(reportUrl('abc 123')).toBe('http://localhost:3000/r/abc%20123');
   });
 
   it('describes the report without private details', () => {
@@ -30,7 +30,7 @@ describe('share helpers', () => {
     expect(share).toHaveBeenCalledWith({
       title: 'E don happen report',
       text: 'Traffic report around Ikeja, Lagos. Check it on E don happen.',
-      url: 'http://localhost:3000/dashboard?report=abc%20123',
+      url: 'http://localhost:3000/r/abc%20123',
     });
   });
 
@@ -39,7 +39,7 @@ describe('share helpers', () => {
     vi.stubGlobal('navigator', { clipboard: { writeText } });
     await expect(shareReport(report)).resolves.toBe('copied');
     expect(writeText).toHaveBeenCalledWith(
-      'http://localhost:3000/dashboard?report=abc%20123',
+      'http://localhost:3000/r/abc%20123',
     );
   });
 

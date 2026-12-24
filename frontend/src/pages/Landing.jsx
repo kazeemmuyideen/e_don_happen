@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { useT } from '../i18n/index.jsx'
 import AccordionItem from '../components/AccordionItem.jsx'
 import FeatureCard from '../components/FeatureCard.jsx'
 import SafetyNotice from '../components/SafetyNotice.jsx'
@@ -173,6 +174,7 @@ const FAQS = [
 ]
 
 export default function Landing() {
+  const t = useT()
   return (
     <>
       <section id="hero" className="relative overflow-hidden bg-white">
@@ -188,7 +190,7 @@ export default function Landing() {
           <div>
             <span className="inline-flex items-center gap-2 rounded-full border border-primary/40 bg-primary-soft px-4 py-1.5 text-xs font-bold text-ink">
               <span className="size-1.5 animate-pulse rounded-full bg-primary" />
-              Lagos first · Nationwide ready · Free during beta
+              {t('hero.badge')}
             </span>
             <h1 className="mt-5 text-4xl font-black leading-[1.05] tracking-tight text-ink sm:text-5xl lg:text-6xl">
               Something happen for Lagos?
@@ -196,25 +198,21 @@ export default function Landing() {
               <span className="text-primary-dark">E don happen.</span>
             </h1>
             <p className="mt-5 max-w-lg text-base leading-relaxed text-ink-soft sm:text-lg">
-              Know what neighbours are seeing before you step out. Real-time
-              community reports from your street, market, and commute — starting
-              in Lagos, with coverage across Nigeria.
+              {t('hero.subtitle')}
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Link to="/register" className="btn-primary">
-                Join free
+                {t('hero.ctaPrimary')}
                 <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2.2">
                   <path d="M5 12h14M13 6l6 6-6 6" strokeLinecap="round" strokeLinejoin="round" />
                 </svg>
               </Link>
               <a href="#how-it-works" className="btn-outline">
-                See how it works
+                {t('hero.ctaSecondary')}
               </a>
             </div>
             <div className="mt-7 flex flex-wrap gap-x-4 gap-y-2 text-xs font-semibold text-ink-soft">
-              <span className="inline-flex items-center gap-1.5"><span className="size-1.5 rounded-full bg-primary" />Phone verified</span>
-              <span className="inline-flex items-center gap-1.5"><span className="size-1.5 rounded-full bg-primary" />Approximate locations only</span>
-              <span className="inline-flex items-center gap-1.5"><span className="size-1.5 rounded-full bg-primary" />No emergency dispatch</span>
+              <span className="inline-flex items-center gap-1.5"><span className="size-1.5 rounded-full bg-primary" />{t('hero.trust')}</span>
             </div>
           </div>
 
@@ -270,7 +268,7 @@ export default function Landing() {
         <div className="container-app">
           <div className="mx-auto max-w-2xl text-center">
             <span className="text-xs font-bold uppercase tracking-[0.2em] text-primary">
-              How it works
+              {t('section.howTitle')}
             </span>
             <h2 className="mt-3 text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
               Start in three simple steps.
@@ -422,7 +420,7 @@ export default function Landing() {
         <div className="container-app grid gap-10 lg:grid-cols-[1fr_1.4fr]">
           <div>
             <span className="text-xs font-bold uppercase tracking-[0.2em] text-primary-dark">
-              FAQ
+              {t('section.faqTitle')}
             </span>
             <h2 className="mt-3 text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">
               Questions Nigerians ask first.
@@ -459,7 +457,7 @@ export default function Landing() {
           </p>
           <div className="mt-8 flex flex-wrap justify-center gap-3">
             <Link to="/register" className="btn-primary">
-              Join free
+              {t('cta.joinFree')}
             </Link>
             <Link to="/login" className="btn border-2 border-white/25 text-white hover:bg-white/10">
               I already have an account

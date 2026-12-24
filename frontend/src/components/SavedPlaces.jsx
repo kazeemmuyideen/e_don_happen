@@ -6,14 +6,18 @@ const TARGETS = [
   ['notifications', 'Alerts'],
 ];
 
+const QUICK_LABELS = ['', 'Home', 'Work', 'School'];
+
 export default function SavedPlaces({
   places = [],
   currents = {},
   onSave,
   onRemove,
   onApply,
+  onLabel,
 }) {
   const [source, setSource] = useState('feed');
+  const [label, setLabel] = useState('');
   const current = currents[source];
 
   return (
@@ -44,11 +48,26 @@ export default function SavedPlaces({
             </option>
           ))}
         </select>
+        <label htmlFor="saved-place-label" className="mt-2 block text-xs font-bold">
+          Name it (optional)
+        </label>
+        <select
+          id="saved-place-label"
+          className="w-full rounded-xl border border-ink/15 bg-white px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-primary"
+          value={label}
+          onChange={(event) => setLabel(event.target.value)}
+        >
+          {QUICK_LABELS.map((option) => (
+            <option key={option || 'none'} value={option}>
+              {option || 'No name'}
+            </option>
+          ))}
+        </select>
         <button
           type="button"
-          className="btn-outline w-full"
+          className="btn-outline mt-2 w-full"
           disabled={!current?.postcode}
-          onClick={() => onSave(source, current)}
+          onClick={() => onSave(source, { ...current, label })}
         >
           {current?.postcode ? `Save ${current.display}` : 'Resolve a postcode first'}
         </button>
@@ -59,7 +78,14 @@ export default function SavedPlaces({
             <li key={place.id} className="rounded-xl border border-ink/10 p-3">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <p className="font-mono text-sm font-bold">{place.display}</p>
+                  <p className="flex flex-wrap items-center gap-2">
+                    {place.label && (
+                      <span className="rounded-full bg-primary-soft px-2 py-0.5 text-[10px] font-black uppercase tracking-wide text-primary-dark">
+                        {place.label}
+                      </span>
+                    )}
+                    <span className="font-mono text-sm font-bold">{place.display}</span>
+                  </p>
                   <p className="mt-1 text-xs text-ink-soft">
                     {[place.locality, place.lga, place.state]
                       .filter(Boolean)
@@ -76,17 +102,34 @@ export default function SavedPlaces({
                 </button>
               </div>
               <div className="mt-2 flex flex-wrap gap-2">
-                {TARGETS.map(([key, label]) => (
+                {TARGETS.map(([key, targetLabel]) => (
                   <button
                     key={key}
                     type="button"
                     className="rounded-full border border-ink/15 px-2.5 py-1 text-xs font-bold disabled:cursor-not-allowed disabled:opacity-40"
-                    aria-label={`Apply ${place.display} to ${label.toLowerCase()} postcode finder`}
+                    aria-label={`Apply ${place.display} to ${targetLabel.toLowerCase()} postcode finder`}
                     onClick={() => onApply(key, place)}
                   >
-                    Apply to {label.toLowerCase()}
+                    Apply to {targetLabel.toLowerCase()}
                   </button>
                 ))}
+                {onLabel && (
+                  <label className="inline-flex items-center gap-1.5 text-xs font-bold text-ink-soft">
+                    Name
+                    <select
+                      aria-label={`Name for ${place.display}`}
+                      className="rounded-full border border-ink/15 bg-white px-2 py-1 text-xs"
+                      value={place.label || ''}
+                      onChange={(event) => onLabel(place.id, event.target.value)}
+                    >
+                      {QUICK_LABELS.map((option) => (
+                        <option key={option || 'none'} value={option}>
+                          {option || 'None'}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
               </div>
             </li>
           ))}

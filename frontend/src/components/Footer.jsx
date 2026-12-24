@@ -1,36 +1,38 @@
 import { Link } from "react-router-dom";
+import { useT } from "../i18n/index.jsx";
 import Logo from "./Logo.jsx";
 
 const YEAR = new Date().getFullYear();
 
 const COLUMNS = [
   {
-    title: "Product",
+    titleKey: "footer.product",
     links: [
-      { label: "Features", to: "/#features" },
-      { label: "How it works", to: "/#how-it-works" },
-      { label: "FAQ", to: "/#faq" },
+      { labelKey: "footer.features", to: "/#features" },
+      { labelKey: "footer.howItWorks", to: "/#how-it-works" },
+      { labelKey: "footer.faq", to: "/#faq" },
     ],
   },
   {
-    title: "Get started",
+    titleKey: "footer.getStarted",
     links: [
-      { label: "Join free", to: "/register" },
-      { label: "Log in", to: "/login" },
-      { label: "Contact", href: "mailto:hello@edonhappen.app" },
+      { labelKey: "footer.join", to: "/register" },
+      { labelKey: "footer.login", to: "/login" },
+      { labelKey: "footer.contact", href: "mailto:hello@edonhappen.app" },
     ],
   },
   {
-    title: "Legal",
+    titleKey: "footer.legal",
     links: [
-      { label: "Privacy policy", to: "/privacy" },
-      { label: "Terms of service", to: "/terms" },
-      { label: "Safety notice", to: "/#faq" },
+      { labelKey: "footer.privacy", to: "/privacy" },
+      { labelKey: "footer.terms", to: "/terms" },
+      { labelKey: "footer.safety", to: "/#faq" },
     ],
   },
 ];
 
 export default function Footer() {
+  const t = useT();
   return (
     <footer className="bg-ink text-white">
       <div className="container-app py-14">
@@ -38,8 +40,7 @@ export default function Footer() {
           <div>
             <Logo className="brightness-0 invert" />
             <p className="mt-4 max-w-xs text-sm leading-relaxed text-white/60">
-              Community reports from your street, market and commute. Starting in
-              Lagos, ready for every state in Nigeria.
+              {t("footer.tagline")}
             </p>
             <a
               href="mailto:hello@edonhappen.app"
@@ -50,26 +51,26 @@ export default function Footer() {
           </div>
 
           {COLUMNS.map((column) => (
-            <div key={column.title}>
+            <div key={column.titleKey}>
               <h3 className="text-sm font-semibold uppercase tracking-wider text-white/90">
-                {column.title}
+                {t(column.titleKey)}
               </h3>
               <ul className="mt-4 space-y-3">
                 {column.links.map((link) => (
-                  <li key={link.label}>
+                  <li key={link.labelKey}>
                     {link.to ? (
                       <Link
                         to={link.to}
                         className="text-sm text-white/60 transition hover:text-primary"
                       >
-                        {link.label}
+                        {t(link.labelKey)}
                       </Link>
                     ) : (
                       <a
                         href={link.href}
                         className="text-sm text-white/60 transition hover:text-primary"
                       >
-                        {link.label}
+                        {t(link.labelKey)}
                       </a>
                     )}
                   </li>
@@ -80,11 +81,8 @@ export default function Footer() {
         </div>
 
         <div className="mt-12 flex flex-col items-center justify-between gap-4 border-t border-white/10 pt-6 text-sm text-white/50 sm:flex-row">
-          <p>© {YEAR} E don happen. All rights reserved.</p>
-          <p>
-            Made with <span className="text-primary">♥</span> for people at the
-            same place
-          </p>
+          <p>© {YEAR} E don happen. {t("footer.rights")}</p>
+          <p>{t("footer.madeWith")}</p>
         </div>
       </div>
     </footer>

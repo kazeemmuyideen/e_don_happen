@@ -64,6 +64,7 @@ import { getJwtSecret } from './utils/jwt-config.js';
     OtpService,
     RolesGuard,
     JwtStrategy,
+    WhatsAppService,
   ],
 })
 export class IdentityModule {}

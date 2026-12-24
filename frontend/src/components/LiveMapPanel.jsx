@@ -1,6 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
 import { api } from '../lib/api.js';
 import { AREAS, areaQuery } from '../data/areas.js';
+import { LAGOS_HAZARDS, HAZARD_COLORS } from '../data/hazards.js';
 
 const STATE_COLORS = {
   verified: '#15803d',
@@ -27,8 +30,8 @@ function MapError({ error, onRetry }) {
       <span>{error.message || String(error)}</span>
       <button
         type="button"
-        onClick={onRetry}
         className="rounded-full border border-red-300 px-3 py-1.5 text-xs font-bold"
+        onClick={onRetry}
       >
         Retry
       </button>
@@ -36,12 +39,27 @@ function MapError({ error, onRetry }) {
   );
 }
 
-export default function LiveMapPanel({ areas = [], locations = [], primary = null, radius = 5, category = '', onOpenReport }) {
+export default function LiveMapPanel({
+  areas = [],
+  locations = [],
+  primary = null,
+  radius = 5,
+  category = '',
+  onOpenReport,
+}) {
   const [points, setPoints] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [focus, setFocus] = useState(null);
   const [updatedAt, setUpdatedAt] = useState(null);
+  const [showHazards, setShowHazards] = useState(false);
+  const mapNodeRef = useRef(null);
+  const mapRef = useRef(null);
+  const centersRef = useRef([]);
+  const markerLayerRef = useRef(null);
+  const hazardLayerRef = useRef(null);
+  const radiusLayerRef = useRef(null);
+
   const areaKey = locations.length
     ? locations.map((item) => item.lgaId).join('|')
     : areas.join('|');
@@ -55,7 +73,9 @@ export default function LiveMapPanel({ areas = [], locations = [], primary = nul
           longitude: Number(primary.longitude),
         }
       : null;
-  const primaryKey = primaryPoint ? `${primaryPoint.latitude},${primaryPoint.longitude}` : '';
+  const primaryKey = primaryPoint
+    ? `${primaryPoint.latitude},${primaryPoint.longitude}`
+    : '';
 
   const load = useCallback(async () => {
     const controller = new AbortController();
@@ -102,9 +122,7 @@ export default function LiveMapPanel({ areas = [], locations = [], primary = nul
               ];
       const batches = await Promise.all(
         queries.map(async (query) =>
-          api(`/reports/map-points?${query}`, {
-            signal: controller.signal,
-          }),
+          api(`/reports/map-points?${query}`, { signal: controller.signal }),
         ),
       );
       const merged = new Map();
@@ -129,7 +147,7 @@ export default function LiveMapPanel({ areas = [], locations = [], primary = nul
     return undefined;
   }, [load]);
 
-  const bounds = useMemo(() => {
+  const centers = useMemo(() => {
     const nationalCenters = locations
       .filter(
         (item) =>
@@ -145,66 +163,122 @@ export default function LiveMapPanel({ areas = [], locations = [], primary = nul
       .split('|')
       .filter((name) => AREAS[name])
       .map((name) => ({ name, ...AREAS[name] }));
-    const centers = primaryPoint
-      ? [primaryPoint]
-      : nationalCenters.length
-        ? nationalCenters
-        : fallbackCenters;
-    if (!centers.length) {
-      return {
-        ...NIGERIA_BOUNDS,
-        latitudeSpan:
-          NIGERIA_BOUNDS.maxLatitude - NIGERIA_BOUNDS.minLatitude,
-        longitudeSpan:
-          NIGERIA_BOUNDS.maxLongitude - NIGERIA_BOUNDS.minLongitude,
-      };
-    }
-    const latDelta = radius / 111 + 0.02;
-    const avgLat = centers.reduce((sum, point) => sum + point.latitude, 0) / centers.length;
-    const lonDelta = radius / (111 * Math.max(0.2, Math.cos((avgLat * Math.PI) / 180))) + 0.02;
-    const minLatitude = Math.min(...centers.map((p) => p.latitude)) - latDelta;
-    const maxLatitude = Math.max(...centers.map((p) => p.latitude)) + latDelta;
-    const minLongitude = Math.min(...centers.map((p) => p.longitude)) - lonDelta;
-    const maxLongitude = Math.max(...centers.map((p) => p.longitude)) + lonDelta;
-    return {
-      minLatitude,
-      maxLatitude,
-      minLongitude,
-      maxLongitude,
-      latitudeSpan: Math.max(maxLatitude - minLatitude, 0.01),
-      longitudeSpan: Math.max(maxLongitude - minLongitude, 0.01),
+    if (primaryPoint) return [primaryPoint];
+    if (nationalCenters.length) return nationalCenters;
+    if (fallbackCenters.length) return fallbackCenters;
+    return [
+      {
+        name: 'Lagos',
+        latitude: (NIGERIA_BOUNDS.minLatitude + NIGERIA_BOUNDS.maxLatitude) / 2,
+        longitude:
+          (NIGERIA_BOUNDS.minLongitude + NIGERIA_BOUNDS.maxLongitude) / 2,
+      },
+    ];
+  }, [areaKey, locations, primaryPoint]);
+
+  useEffect(() => {
+    if (mapRef.current || !mapNodeRef.current) return undefined;
+    const map = L.map(mapNodeRef.current, {
+      zoomControl: true,
+      attributionControl: true,
+      scrollWheelZoom: true,
+      minZoom: 5,
+      maxZoom: 17,
+    });
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution:
+        '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+    }).addTo(map);
+    markerLayerRef.current = L.layerGroup().addTo(map);
+    hazardLayerRef.current = L.layerGroup();
+    radiusLayerRef.current = L.layerGroup().addTo(map);
+    mapRef.current = map;
+    const initial = centersRef.current[0];
+    if (initial) map.setView([initial.latitude, initial.longitude], 11);
+    return () => {
+      map.remove();
+      mapRef.current = null;
+      markerLayerRef.current = null;
+      hazardLayerRef.current = null;
+      radiusLayerRef.current = null;
     };
-  }, [areaKey, locations, primaryKey, radius]);
+  }, []);
 
-  const project = useCallback(
-    (latitude, longitude) => ({
-      x: ((longitude - bounds.minLongitude) / bounds.longitudeSpan) * 100,
-      y: ((bounds.maxLatitude - latitude) / bounds.latitudeSpan) * 60,
-    }),
-    [bounds],
-  );
+  // Keep the view centred when the selected area changes.
+  useEffect(() => {
+    centersRef.current = centers;
+    const map = mapRef.current;
+    if (!map || !centers.length) return;
+    const zoom = Number.isFinite(map.getZoom()) && map.getZoom() > 0 ? map.getZoom() : 11;
+    map.setView([centers[0].latitude, centers[0].longitude], zoom);
+  }, [centers]);
 
-  const clusters = useMemo(() => {
-    const cells = new Map();
+  // Render report markers.
+  useEffect(() => {
+    const layer = markerLayerRef.current;
+    if (!layer) return;
+    layer.clearLayers();
     for (const point of points) {
-      const position = project(point.latitude, point.longitude);
-      if (position.x < 0 || position.x > 100 || position.y < 0 || position.y > 60)
-        continue;
-      const key = `${Math.floor(position.x / 8)}:${Math.floor(position.y / 5)}`;
-      const cluster = cells.get(key) || { x: 0, y: 0, count: 0, items: [] };
-      cluster.x += position.x;
-      cluster.y += position.y;
-      cluster.count += 1;
-      cluster.items.push(point);
-      cells.set(key, cluster);
+      const color = STATE_COLORS[point.state] || STATE_COLORS.unverified;
+      const marker = L.circleMarker([point.latitude, point.longitude], {
+        radius: 7,
+        color: '#ffffff',
+        weight: 2,
+        fillColor: color,
+        fillOpacity: 0.85,
+      });
+      marker.bindTooltip(
+        `${point.state} · ${point.category}`,
+        { direction: 'top', offset: [0, -6] },
+      );
+      marker.on('click', () => {
+        if (onOpenReport) onOpenReport(point.id);
+      });
+      layer.addLayer(marker);
     }
-    return [...cells.values()].map((cluster) => ({
-      ...cluster,
-      x: cluster.x / cluster.count,
-      y: cluster.y / cluster.count,
-      state: cluster.items[0]?.state || 'unverified',
-    }));
-  }, [points, project]);
+  }, [points, onOpenReport]);
+
+  // Radius circle around the primary point.
+  useEffect(() => {
+    const layer = radiusLayerRef.current;
+    if (!layer) return;
+    layer.clearLayers();
+    if (primaryPoint) {
+      L.circle([primaryPoint.latitude, primaryPoint.longitude], {
+        radius: radius * 1000,
+        color: '#0b7a32',
+        weight: 1.5,
+        fillColor: '#19b84b',
+        fillOpacity: 0.06,
+        dashArray: '6 6',
+      }).addTo(layer);
+    }
+  }, [primaryPoint, radius]);
+
+  // Hazard overlay.
+  useEffect(() => {
+    const layer = hazardLayerRef.current;
+    if (!layer) return;
+    layer.clearLayers();
+    if (!showHazards) return;
+    for (const hazard of LAGOS_HAZARDS) {
+      const color = HAZARD_COLORS[hazard.severity] || HAZARD_COLORS.medium;
+      const polygon = L.polygon(
+        hazard.polygon.map(([lat, lng]) => [lat, lng]),
+        {
+          color,
+          weight: 1.5,
+          fillColor: color,
+          fillOpacity: 0.18,
+        },
+      );
+      polygon.bindTooltip(`${hazard.name} (${hazard.severity} risk)`, {
+        sticky: true,
+      });
+      polygon.addTo(layer);
+    }
+  }, [showHazards]);
 
   const visibleItems = focus?.items || points.slice(0, 8);
   const centerLabel = primaryPoint
@@ -227,14 +301,24 @@ export default function LiveMapPanel({ areas = [], locations = [], primary = nul
               : 'Approximate public reports across Lagos and nearby areas.'}
           </p>
         </div>
-        <button
-          type="button"
-          className="btn-outline"
-          disabled={loading}
-          onClick={() => void load()}
-        >
-          {loading ? 'Updating…' : 'Refresh map'}
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            className={showHazards ? 'btn-primary' : 'btn-outline'}
+            aria-pressed={showHazards}
+            onClick={() => setShowHazards((value) => !value)}
+          >
+            {showHazards ? 'Hazards on' : 'Hazards'}
+          </button>
+          <button
+            type="button"
+            className="btn-outline"
+            disabled={loading}
+            onClick={() => void load()}
+          >
+            {loading ? 'Updating…' : 'Refresh map'}
+          </button>
+        </div>
       </div>
       <MapError error={error} onRetry={() => void load()} />
       {loading && !points.length ? (
@@ -245,171 +329,91 @@ export default function LiveMapPanel({ areas = [], locations = [], primary = nul
         />
       ) : (
         <>
-          <svg
-            viewBox="0 0 100 60"
-            className="mt-5 w-full rounded-2xl border border-ink/10 bg-primary-soft"
-            role="img"
-            aria-label={`Approximate map with ${points.length} reports`}
-          >
-            {[20, 40].map((y) => (
-              <line key={`y-${y}`} x1="0" y1={y} x2="100" y2={y} stroke="#d8ded8" strokeWidth="0.2" />
-            ))}
-            {[25, 50, 75].map((x) => (
-              <line key={`x-${x}`} x1={x} y1="0" x2={x} y2="60" stroke="#d8ded8" strokeWidth="0.2" />
-            ))}
-            {primaryPoint && (
-              <g>
-                <circle
-                  cx={project(primaryPoint.latitude, primaryPoint.longitude).x}
-                  cy={project(primaryPoint.latitude, primaryPoint.longitude).y}
-                  r="1.4"
-                  fill="none"
-                  stroke="#1f3d2b"
-                  strokeWidth="0.4"
-                />
-                <text
-                  x={project(primaryPoint.latitude, primaryPoint.longitude).x + 1.8}
-                  y={project(primaryPoint.latitude, primaryPoint.longitude).y + 1.2}
-                  fill="#1f3d2b"
-                  fontSize="2.6"
-                >
-                  {primaryPoint.name}
-                </text>
-              </g>
-            )}
-            {!primaryPoint &&
-              (locations.length
-                ? locations
-                    .filter(
-                      (item) =>
-                        Number.isFinite(Number(item.latitude)) &&
-                        Number.isFinite(Number(item.longitude)),
-                    )
-                    .map((item) => ({
-                      name: item.lgaName,
-                      latitude: Number(item.latitude),
-                      longitude: Number(item.longitude),
-                    }))
-                : areaKey
-                    .split('|')
-                    .filter((name) => AREAS[name])
-                    .map((name) => ({ name, ...AREAS[name] }))
-              ).map((center, index) => {
-                const position = project(center.latitude, center.longitude);
-                return (
-                  <g key={`${center.name}-${index}`}>
-                    <circle
-                      cx={position.x}
-                      cy={position.y}
-                      r="1.4"
-                      fill="none"
-                      stroke="#1f3d2b"
-                      strokeWidth="0.4"
-                    />
-                    <text
-                      x={position.x + 1.8}
-                      y={position.y + 1.2}
-                      fill="#1f3d2b"
-                      fontSize="2.6"
-                    >
-                      {center.name}
-                    </text>
-                  </g>
-                );
-              })}
-            {clusters.map((cluster, index) => (
-              <g
-                key={`${cluster.x}-${cluster.y}-${index}`}
-                role="button"
-                tabIndex={0}
-                aria-label={`${cluster.count} report(s)`}
-                onClick={() =>
-                  cluster.items.length === 1
-                    ? onOpenReport(cluster.items[0].id)
-                    : setFocus(cluster)
-                }
-                onKeyDown={(event) => {
-                  if (event.key !== 'Enter' && event.key !== ' ') return;
-                  event.preventDefault();
-                  if (cluster.items.length === 1) onOpenReport(cluster.items[0].id);
-                  else setFocus(cluster);
-                }}
-                className="cursor-pointer"
-              >
-                <circle
-                  cx={cluster.x}
-                  cy={cluster.y}
-                  r={2.2 + Math.min(cluster.count, 8) * 0.65}
-                  fill={STATE_COLORS[cluster.state] || STATE_COLORS.unverified}
-                  fillOpacity="0.72"
-                  stroke="#ffffff"
-                  strokeWidth="0.5"
-                />
-                {cluster.count > 1 && (
-                  <text
-                    x={cluster.x}
-                    y={cluster.y + 0.9}
-                    textAnchor="middle"
-                    fill="#ffffff"
-                    fontSize="2.8"
-                    fontWeight="bold"
-                  >
-                    {cluster.count}
-                  </text>
-                )}
-              </g>
-            ))}
-          </svg>
-          <div className="mt-4 flex flex-wrap gap-3 text-[11px] text-ink-soft">
+          <div
+            ref={mapNodeRef}
+            aria-label="Interactive map of community reports"
+            className="mt-5 h-80 w-full rounded-2xl border border-ink/10 bg-primary-soft sm:h-96"
+          />
+          <div className="mt-3 flex flex-wrap items-center gap-3 text-xs text-ink-soft">
             {Object.entries(STATE_COLORS).map(([state, color]) => (
-              <span key={state} className="flex items-center gap-1.5 capitalize">
+              <span key={state} className="inline-flex items-center gap-1.5">
                 <span
-                  className="inline-block h-2.5 w-2.5 rounded-full"
+                  aria-hidden="true"
+                  className="inline-block size-2.5 rounded-full"
                   style={{ backgroundColor: color }}
                 />
-                {state}
+                <span className="capitalize">{state}</span>
               </span>
             ))}
+            {showHazards && (
+              <span className="inline-flex items-center gap-1.5">
+                <span
+                  aria-hidden="true"
+                  className="inline-block size-2.5 rounded-sm"
+                  style={{ backgroundColor: HAZARD_COLORS.high }}
+                />
+                Flood-prone area
+              </span>
+            )}
           </div>
-          <div className="mt-5">
-            <h3 className="text-sm font-bold">
-              {focus ? 'Reports in selected cluster' : 'Most recent points'}
-            </h3>
-            {visibleItems.length ? (
-              <ul className="mt-3 grid gap-2 sm:grid-cols-2">
-                {visibleItems.map((point) => (
-                  <li key={point.id}>
-                    <button
-                      type="button"
-                      onClick={() => onOpenReport(point.id)}
-                      className="w-full rounded-xl border border-ink/10 p-3 text-left text-xs hover:bg-primary-soft"
-                    >
-                      <span className="font-bold capitalize">{point.category}</span>
-                      <span className="ml-2 capitalize text-ink-soft">{point.state}</span>
-                      <span className="mt-1 block font-mono text-ink-soft">
-                        {point.latitude}, {point.longitude}
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="mt-3 text-sm text-ink-soft">
+          {focus && (
+            <div className="mt-4 rounded-2xl border border-ink/10 bg-canvas p-4">
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-sm font-bold">
+                  {focus.count} report{focus.count === 1 ? '' : 's'} in this spot
+                </p>
+                <button
+                  type="button"
+                  className="btn-ghost text-xs"
+                  onClick={() => setFocus(null)}
+                >
+                  Clear
+                </button>
+              </div>
+            </div>
+          )}
+          <div className="mt-4 space-y-2">
+            {visibleItems.map((point) => (
+              <button
+                key={point.id}
+                type="button"
+                className="flex w-full items-center justify-between gap-3 rounded-xl border border-ink/10 px-3 py-2 text-left text-sm transition hover:border-primary/40 hover:bg-primary-soft/40"
+                onClick={() => onOpenReport && onOpenReport(point.id)}
+              >
+                <span className="flex items-center gap-2">
+                  <span
+                    aria-hidden="true"
+                    className="inline-block size-2.5 rounded-full"
+                    style={{
+                      backgroundColor:
+                        STATE_COLORS[point.state] || STATE_COLORS.unverified,
+                    }}
+                  />
+                  <span className="font-medium capitalize">{point.state}</span>
+                  <span className="text-ink-soft capitalize">
+                    {point.category}
+                  </span>
+                </span>
+                <span className="text-xs text-ink-soft">Open</span>
+              </button>
+            ))}
+            {!visibleItems.length && (
+              <p className="text-sm text-ink-soft">
                 No public reports in this view yet.
               </p>
             )}
           </div>
           {updatedAt && (
-            <p className="mt-4 text-[11px] text-ink-soft">
+            <p className="mt-4 text-xs text-ink-soft">
               Map updated {updatedAt.toLocaleTimeString('en-NG', { timeZone: 'Africa/Lagos' })}
             </p>
           )}
+          <p className="mt-2 text-xs text-ink-soft">
+            Points are rounded and hazard zones are illustrative — not an
+            emergency warning service.
+          </p>
         </>
       )}
-      <p className="mt-4 text-xs text-ink-soft">
-        Public points are rounded to area centres. Exact coordinates and private
-        details are never shown on this map.
-      </p>
     </section>
   );
 }

@@ -89,6 +89,13 @@ export default () => ({
       10,
     ),
   },
+  digest: {
+    enabled: process.env.DIGEST_ENABLED !== 'false',
+    intervalMs: parseInt(process.env.DIGEST_INTERVAL_MS || '604800000', 10),
+    windowDays: parseInt(process.env.DIGEST_WINDOW_DAYS || '7', 10),
+    maxUsersPerCycle: parseInt(process.env.DIGEST_MAX_USERS || '200', 10),
+    reportsPerDigest: parseInt(process.env.DIGEST_REPORTS || '5', 10),
+  },
   evidence: {
     driver: process.env.EVIDENCE_DRIVER || 'local',
     s3Bucket: process.env.S3_BUCKET || '',

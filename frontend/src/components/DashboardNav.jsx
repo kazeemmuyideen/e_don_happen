@@ -50,6 +50,13 @@ function NavIcon({ name, className = 'size-5' }) {
           <path d="M16 5a3 3 0 0 1 0 6M18 15c2 .6 3 2.3 3 5" />
         </>
       )}
+      {name === 'trophy' && (
+        <>
+          <path d="M8 4h8v5a4 4 0 0 1-8 0z" />
+          <path d="M8 6H5a3 3 0 0 0 3 3M16 6h3a3 3 0 0 1-3 3" />
+          <path d="M12 13v4M9 21h6M10 17h4" />
+        </>
+      )}
       {name === 'more' && (
         <>
           <circle cx="5" cy="12" r="1" />
@@ -63,6 +70,7 @@ function NavIcon({ name, className = 'size-5' }) {
 
 function tabIcon(tab) {
   if (tab === 'Map') return 'map';
+  if (tab === 'Leaderboard') return 'trophy';
   if (tab === 'Report') return 'report';
   if (tab === 'Notifications') return 'bell';
   if (tab === 'SOS') return 'shield';

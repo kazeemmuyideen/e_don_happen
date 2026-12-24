@@ -29,6 +29,7 @@ import {
   removeDraft,
 } from '../lib/drafts.js';
 import {
+  labelSavedPlace,
   listSavedPlaces,
   removeSavedPlace,
   saveSavedPlace,
@@ -137,6 +138,7 @@ export default function Dashboard() {
     subscriptions: true,
     queue: false,
     detail: false,
+    leaderboard: false,
   });
   const [loaded, setLoaded] = useState({
     profile: false,
@@ -145,6 +147,7 @@ export default function Dashboard() {
     subscriptions: false,
     queue: false,
     detail: false,
+    leaderboard: false,
   });
   const [lastUpdated, setLastUpdated] = useState(null);
   const [notice, setNotice] = useState('');
@@ -155,6 +158,7 @@ export default function Dashboard() {
     category: 'traffic',
     description: '',
     observedAt: '',
+    anonymous: false,
   });
   const [queueFilters, setQueueFilters] = useState({
     category: '',
@@ -165,6 +169,10 @@ export default function Dashboard() {
   const [mergeReason, setMergeReason] = useState('');
   const [mergeBusy, setMergeBusy] = useState(false);
   const [savedPlaces, setSavedPlaces] = useState(() => listSavedPlaces());
+  const [leaderboard, setLeaderboard] = useState([]);
+  const [leaderboardLoaded, setLeaderboardLoaded] = useState(false);
+  const [inboxCursor, setInboxCursor] = useState(null);
+  const [inboxLoadingMore, setInboxLoadingMore] = useState(false);
 
   const generations = useRef({
     profile: 0,
@@ -173,6 +181,7 @@ export default function Dashboard() {
     subscriptions: 0,
     queue: 0,
     detail: 0,
+    leaderboard: 0,
   });
   const mounted = useRef(true);
   const initialized = useRef(false);
@@ -304,6 +313,17 @@ export default function Dashboard() {
     [setPanelError, showNotice],
   );
 
+  const renamePlace = useCallback(
+    (id, label) => {
+      try {
+        setSavedPlaces(labelSavedPlace(id, label));
+      } catch (err) {
+        setPanelError('places', err);
+      }
+    },
+    [setPanelError],
+  );
+
   const updateParams = useCallback(
     (updates, options = {}) => {
       const next = new URLSearchParams(locationRef.current.search);
@@ -427,9 +447,10 @@ export default function Dashboard() {
     const id = begin('inbox');
     setPanelLoading('inbox', true);
     try {
-      const data = await api('/notifications/inbox');
+      const data = await api('/notifications/inbox?limit=50');
       if (!isCurrent('inbox', id)) return;
-      setInbox(Array.isArray(data) ? data : []);
+      setInbox(Array.isArray(data?.items) ? data.items : []);
+      setInboxCursor(data?.nextCursor || null);
       setPanelError('inbox', null);
       markLoaded('inbox');
     } catch (err) {
@@ -438,6 +459,29 @@ export default function Dashboard() {
       if (isCurrent('inbox', id)) setPanelLoading('inbox', false);
     }
   }, [begin, isCurrent, markLoaded, setPanelError, setPanelLoading]);
+
+  const loadMoreInbox = useCallback(async () => {
+    if (!inboxCursor || inboxLoadingMore) return;
+    setInboxLoadingMore(true);
+    try {
+      const data = await api(
+        `/notifications/inbox?limit=50&cursor=${encodeURIComponent(inboxCursor)}`,
+      );
+      setInbox((previous) => {
+        const seen = new Set(previous.map((item) => item.id));
+        const next = (Array.isArray(data?.items) ? data.items : []).filter(
+          (item) => !seen.has(item.id),
+        );
+        return [...previous, ...next];
+      });
+      setInboxCursor(data?.nextCursor || null);
+      setPanelError('inbox', null);
+    } catch (err) {
+      setPanelError('inbox', err);
+    } finally {
+      setInboxLoadingMore(false);
+    }
+  }, [inboxCursor, inboxLoadingMore, setPanelError]);
 
   const fetchSubscriptions = useCallback(async () => {
     const id = begin('subscriptions');
@@ -489,6 +533,23 @@ export default function Dashboard() {
     },
     [begin, isCurrent, markLoaded, setPanelError, setPanelLoading],
   );
+
+  const fetchLeaderboard = useCallback(async () => {
+    const id = begin('leaderboard');
+    setPanelLoading('leaderboard', true);
+    try {
+      const data = await api('/reports/leaderboard?radius=10&limit=20');
+      if (!isCurrent('leaderboard', id)) return;
+      setLeaderboard(Array.isArray(data) ? data : []);
+      setLeaderboardLoaded(true);
+      setPanelError('leaderboard', null);
+      markLoaded('leaderboard');
+    } catch (err) {
+      if (isCurrent('leaderboard', id)) setPanelError('leaderboard', err);
+    } finally {
+      if (isCurrent('leaderboard', id)) setPanelLoading('leaderboard', false);
+    }
+  }, [begin, isCurrent, markLoaded, setPanelError, setPanelLoading]);
 
   const loadDrafts = useCallback(async () => {
     try {
@@ -583,12 +644,18 @@ export default function Dashboard() {
   }, [syncDraftQueue]);
 
   useEffect(() => {
+    if (tab !== 'Leaderboard' || leaderboardLoaded) return;
+    void fetchLeaderboard();
+  }, [tab, leaderboardLoaded, fetchLeaderboard]);
+
+  useEffect(() => {
     if (!profile?.id) return;
     const allowed = [
       'Nearby',
       'Map',
       'Report',
       'My reports',
+      'Leaderboard',
       'SOS',
       'Community',
       'Notifications',
@@ -644,6 +711,13 @@ export default function Dashboard() {
 
   function openReport(id) {
     updateParams({ report: id });
+  }
+
+  function canRecheck(report) {
+    if (!report?.viewerConfirmed || !report?.viewerConfirmedAt) return false;
+    if (!votable.includes(report.state)) return false;
+    const age = Date.now() - Date.parse(report.viewerConfirmedAt);
+    return Number.isFinite(age) && age < 30 * 60 * 1000;
   }
 
   function closeReport() {
@@ -705,6 +779,7 @@ export default function Dashboard() {
       const body = {
         category: form.category,
         description: form.description,
+        ...(form.anonymous ? { anonymous: true } : {}),
         location: {
           ...fallbackCoordinates,
           areaName:
@@ -733,6 +808,7 @@ export default function Dashboard() {
         category: 'traffic',
         description: '',
         observedAt: '',
+        anonymous: false,
       };
       try {
         const report = await api('/reports', { method: 'POST', body });
@@ -765,7 +841,22 @@ export default function Dashboard() {
         body: { reportId: report.id, action, firsthand: action === 'confirm' },
       });
       if (selected?.id === report.id) setSelected(updated);
+      setReports((previous) =>
+        previous.map((item) => (item.id === updated.id ? updated : item)),
+      );
     }, 'Your contribution was saved. Each account has one vote per report.');
+  }
+
+  async function recheck(report) {
+    await act(async () => {
+      const updated = await api(`/reports/${report.id}/recheck`, {
+        method: 'POST',
+      });
+      if (selected?.id === report.id) setSelected(updated);
+      setReports((previous) =>
+        previous.map((item) => (item.id === updated.id ? updated : item)),
+      );
+    }, 'Thanks. Your recheck keeps neighbours informed.');
   }
 
   async function moderate(report, newState, moderationReason) {
@@ -876,6 +967,7 @@ export default function Dashboard() {
     'Map',
     'Report',
     'My reports',
+    'Leaderboard',
     'SOS',
     'Community',
     'Notifications',
@@ -993,6 +1085,14 @@ export default function Dashboard() {
       >
         <div className="flex flex-wrap items-center gap-2">
           <CategoryBadge category={report.category} />
+          {report.anonymous && (
+            <span
+              className="rounded-full border border-ink/15 bg-ink/5 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-ink-soft"
+              title="Reporter chose to stay anonymous"
+            >
+              Anonymous
+            </span>
+          )}
           <span className="text-xs font-bold text-ink-soft">
             {report.areaName || report.metadata?.areaName || 'Lagos'}
             {(report.postcodeArea ||
@@ -1021,10 +1121,24 @@ export default function Dashboard() {
         <p className="mt-3 text-xs text-ink-soft">
           {STATUS_HELP[report.state] || 'Awaiting review.'}
         </p>
+        {canRecheck(report) && (
+          <p className="mt-2">
+            <button
+              type="button"
+              disabled={busy}
+              className="rounded-full border border-primary/50 bg-primary-soft px-3 py-1.5 text-xs font-bold text-primary-dark transition hover:bg-primary/20 disabled:opacity-40"
+              onClick={() => recheck(report)}
+            >
+              Still happening? Recheck now
+            </button>
+          </p>
+        )}
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-ink/10 pt-4">
           <span className="text-sm font-semibold">
-            {report.reporter?.displayName ||
-              (own ? profile.displayName : 'Resident')}
+            {report.anonymous && !own
+              ? 'Anonymous resident'
+              : report.reporter?.displayName ||
+                (own ? profile.displayName : 'Resident')}
             {report.reporter?.trustedContributor && (
               <span
                 className="ml-2 rounded-full bg-primary-soft px-2 py-1 text-xs text-primary-dark"
@@ -1166,6 +1280,26 @@ export default function Dashboard() {
               onRetry={() => void syncDraftQueue()}
               onDiscard={(id) => void discardDraft(id)}
             />
+            {tab === 'Nearby' && savedPlaces.some((place) => place.label) && (
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs font-bold text-ink-soft">Jump to:</span>
+                {savedPlaces
+                  .filter((place) => place.label)
+                  .map((place) => (
+                    <button
+                      key={place.id}
+                      type="button"
+                      className="rounded-full border border-primary/40 bg-primary-soft px-3 py-1.5 text-xs font-bold text-primary-dark transition hover:bg-primary/20"
+                      onClick={() => applyPlace('feed', place)}
+                    >
+                      {place.label}
+                      <span className="ml-1.5 font-mono font-normal opacity-70">
+                        {place.display}
+                      </span>
+                    </button>
+                  ))}
+              </div>
+            )}
             {['Nearby', 'Map', 'Moderation'].includes(tab) && (
               <div className={`${panel} space-y-4`}>
                 <LocationSetup
@@ -1480,6 +1614,23 @@ export default function Dashboard() {
                     }
                   />
                 </label>
+                <label className="flex items-start gap-3 rounded-xl border border-ink/10 bg-white p-4 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={form.anonymous}
+                    onChange={(e) =>
+                      setForm({ ...form, anonymous: e.target.checked })
+                    }
+                    className="mt-0.5 size-4 accent-[var(--color-primary,#0d7a4f)]"
+                  />
+                  <span>
+                    <span className="font-bold">Post anonymously</span>
+                    <span className="mt-1 block text-xs text-ink-soft">
+                      Your name is hidden from other residents. Moderators can
+                      still see who posted for safety.
+                    </span>
+                  </span>
+                </label>
                 <div className="rounded-xl bg-primary-soft p-4 text-sm">
                   Public preview:{' '}
                   {reportPostcode?.area ||
@@ -1487,6 +1638,7 @@ export default function Dashboard() {
                     areas.join(', ') ||
                     'Lagos'}{' '}
                   | approximate location | {categoryMeta(form.category).label} | Unverified
+                  {form.anonymous ? ' | Anonymous' : ''}
                 </div>
                 <button disabled={busy} className="btn-primary">
                   {busy ? 'Saving...' : 'Publish report'}
@@ -1621,7 +1773,69 @@ export default function Dashboard() {
                         </div>
                       )}
                     </div>
+                    {inboxCursor && (
+                      <div className="mt-4 text-center">
+                        <button
+                          type="button"
+                          className="btn-outline text-sm"
+                          disabled={inboxLoadingMore}
+                          onClick={() => void loadMoreInbox()}
+                        >
+                          {inboxLoadingMore ? 'Loading…' : 'Load older updates'}
+                        </button>
+                      </div>
+                    )}
                   </>
+                )}
+              </div>
+            )}
+            {tab === 'Leaderboard' && (
+              <div className={panel}>
+                <h2 className="text-xl font-bold">Neighbourhood leaderboard</h2>
+                <p className="mt-2 text-sm text-ink-soft">
+                  Top contributors in your area. Verified reports score 3
+                  points; each confirmed observation adds 1 point.
+                </p>
+                <PanelError error={errors.leaderboard} onRetry={fetchLeaderboard} />
+                {loading.leaderboard && !leaderboardLoaded ? (
+                  <Skeleton label="Loading leaderboard" />
+                ) : leaderboard.length ? (
+                  <ol className="mt-5 divide-y divide-ink/10">
+                    {leaderboard.map((entry, index) => (
+                      <li
+                        key={entry.userId}
+                        className="flex items-center gap-4 py-3"
+                      >
+                        <span
+                          aria-hidden
+                          className={`grid size-9 shrink-0 place-items-center rounded-full text-sm font-black ${
+                            index < 3
+                              ? 'bg-primary-soft text-primary-dark'
+                              : 'bg-ink/5 text-ink-soft'
+                          }`}
+                        >
+                          {index + 1}
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate font-bold">
+                            {entry.displayName || 'Resident'}
+                          </span>
+                          <span className="block text-xs text-ink-soft">
+                            {entry.verifiedReports} verified ·{' '}
+                            {entry.confirmations} confirmations
+                          </span>
+                        </span>
+                        <span className="text-lg font-black text-ink">
+                          {entry.score}
+                        </span>
+                      </li>
+                    ))}
+                  </ol>
+                ) : (
+                  <p className="mt-5 text-sm text-ink-soft">
+                    No leaderboard yet. Confirm and publish reports to appear
+                    here.
+                  </p>
                 )}
               </div>
             )}
@@ -1835,6 +2049,7 @@ export default function Dashboard() {
               onSave={savePlace}
               onRemove={removePlace}
               onApply={applyPlace}
+              onLabel={renamePlace}
             />
             <div className={panel}>
               <h2 className="font-bold">Confidence, explained</h2>

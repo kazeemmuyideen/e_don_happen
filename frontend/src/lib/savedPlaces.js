@@ -24,6 +24,7 @@ export function saveSavedPlace(place) {
     id: placeId(),
     postcode,
     display: place.display || postcode,
+    label: place.label || '',
     area: place.area || '',
     lga: place.lga || '',
     locality: place.locality || '',
@@ -34,6 +35,14 @@ export function saveSavedPlace(place) {
   };
   const next = [record, ...listSavedPlaces().filter((item) => item.postcode !== postcode)]
     .slice(0, MAX_PLACES);
+  localStorage.setItem(KEY, JSON.stringify(next));
+  return next;
+}
+
+export function labelSavedPlace(id, label) {
+  const next = listSavedPlaces().map((place) =>
+    place.id === id ? { ...place, label: String(label || '').slice(0, 24) } : place,
+  );
   localStorage.setItem(KEY, JSON.stringify(next));
   return next;
 }

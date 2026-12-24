@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { Link, Route, Routes, useLocation } from 'react-router-dom';
+import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { I18nProvider } from './i18n/index.jsx';
 import Navbar from './components/Navbar.jsx';
 import Footer from './components/Footer.jsx';
 import InstallPrompt from './components/InstallPrompt.jsx';
@@ -10,6 +11,12 @@ const Login = lazy(() => import('./pages/Login.jsx'));
 const Dashboard = lazy(() => import('./pages/Dashboard.jsx'));
 const Privacy = lazy(() => import('./pages/Privacy.jsx'));
 const Terms = lazy(() => import('./pages/Terms.jsx'));
+
+function ReportRedirect() {
+  const { pathname } = useLocation();
+  const id = pathname.slice('/r/'.length);
+  return <Navigate to={`/dashboard?report=${encodeURIComponent(id)}`} replace />;
+}
 
 function NotFound() {
   return (
@@ -45,7 +52,11 @@ export default function App() {
   );
 
   useEffect(() => {
-    document.title = PAGE_TITLES[pathname] ?? 'Page not found · E don happen';
+    document.title =
+      PAGE_TITLES[pathname] ??
+      (pathname.startsWith('/r/')
+        ? 'Report · E don happen'
+        : 'Page not found · E don happen');
   }, [pathname]);
 
   useEffect(() => {
@@ -89,6 +100,7 @@ export default function App() {
   }
 
   return (
+    <I18nProvider>
     <div className="flex min-h-screen flex-col">
       <a
         href="#main-content"
@@ -113,6 +125,7 @@ export default function App() {
             <Route path="/register" element={<Register />} />
             <Route path="/login" element={<Login />} />
             <Route path="/dashboard" element={<Dashboard />} />
+            <Route path="/r/:id" element={<ReportRedirect />} />
             <Route path="/privacy" element={<Privacy />} />
             <Route path="/terms" element={<Terms />} />
             <Route path="*" element={<NotFound />} />
@@ -136,5 +149,6 @@ export default function App() {
         </div>
       )}
     </div>
+    </I18nProvider>
   );
 }

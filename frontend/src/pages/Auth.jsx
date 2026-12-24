@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
+import { useT } from '../i18n/index.jsx';
 import { api, saveSession } from '../lib/api.js';
 import { restorePushForCurrentUser } from '../lib/push.js';
 import LocationSetup from '../components/LocationSetup.jsx';
@@ -38,6 +39,7 @@ function formatCountdown(seconds) {
 }
 
 export default function Auth({ register = false }) {
+  const t = useT();
   const navigate = useNavigate();
   const { search } = useLocation();
   const [phone, setPhone] = useState('');
@@ -307,25 +309,24 @@ export default function Auth({ register = false }) {
         <div className="pt-2">
           <p className="inline-flex items-center gap-2 rounded-full border border-primary/30 bg-white px-3 py-1 text-xs font-bold text-primary-dark">
             <span className="size-1.5 rounded-full bg-primary" />
-            Lagos first · Nationwide ready
+            {t('auth.badge')}
           </p>
           <h1 className="mt-4 text-4xl font-extrabold tracking-tight sm:text-5xl">
-            {register ? 'Join your neighbourhood' : 'Welcome back'}
+            {register ? t('auth.registerTitle') : t('auth.loginTitle')}
           </h1>
           <p className="mt-3 max-w-md text-base leading-relaxed text-ink-soft">
-            Verify your phone, pick your Lagos area (or anywhere in Nigeria), and
-            see what neighbours are reporting.
+            {t('auth.subtitle')}
           </p>
           <div className="mt-6 space-y-3 text-sm text-ink-soft">
-            <p className="flex items-start gap-2"><span className="mt-1 size-1.5 rounded-full bg-primary" />Phone verification, no password.</p>
-            <p className="flex items-start gap-2"><span className="mt-1 size-1.5 rounded-full bg-primary" />Public reports show area-level location only.</p>
-            <p className="flex items-start gap-2"><span className="mt-1 size-1.5 rounded-full bg-primary" />Not an emergency service — call 112 for emergencies.</p>
+            <p className="flex items-start gap-2"><span className="mt-1 size-1.5 rounded-full bg-primary" />{t('auth.trust1')}</p>
+            <p className="flex items-start gap-2"><span className="mt-1 size-1.5 rounded-full bg-primary" />{t('auth.trust2')}</p>
+            <p className="flex items-start gap-2"><span className="mt-1 size-1.5 rounded-full bg-primary" />{t('auth.trust3')}</p>
           </div>
         </div>
         <div>
         {DEMO_MODE && !register && (
           <div className="mt-6 rounded-2xl border border-ink/10 bg-white/80 p-4">
-            <p className="text-xs font-bold uppercase tracking-wide text-ink-soft">Demo accounts</p>
+            <p className="text-xs font-bold uppercase tracking-wide text-ink-soft">{t('auth.demoAccounts')}</p>
             <div className="mt-3 flex flex-wrap gap-2">
               {[
                 ['Ada', '1'],
@@ -352,7 +353,7 @@ export default function Auth({ register = false }) {
           {!sent ? (
             <form onSubmit={sendCode} className="space-y-5" noValidate>
               <p className="text-xs font-bold uppercase tracking-wider text-primary-dark">
-                Step 1 of 2 · Send verification code
+                {t('auth.step1')}
               </p>
               {register && (
                 <>
@@ -393,7 +394,7 @@ export default function Auth({ register = false }) {
                 </>
               )}
               <label className="block text-sm font-semibold">
-                Phone number
+                {t('auth.phoneLabel')}
                 <input
                   ref={phoneRef}
                   autoFocus
@@ -469,10 +470,10 @@ export default function Auth({ register = false }) {
               )}
               <button className="btn-primary w-full" disabled={sending || resendBlocked}>
                 {sending
-                  ? 'Sending code…'
+                  ? t('auth.sending')
                   : resendBlocked
                     ? `Try again in ${formatCountdown(remainingSeconds)}`
-                    : 'Send verification code'}
+                    : t('auth.sendCode')}
               </button>
               {remainingSeconds > 0 && (
                 <p role="status" className="text-center text-xs text-ink-soft">
@@ -492,7 +493,7 @@ export default function Auth({ register = false }) {
               noValidate
             >
               <p className="text-xs font-bold uppercase tracking-wider text-primary-dark">
-                Step 2 of 2 · Verify code
+                {t('auth.step2')}
               </p>
               <p
                 role="status"
@@ -502,7 +503,7 @@ export default function Auth({ register = false }) {
                 {deliveryMessage}
               </p>
               <label className="block text-sm font-semibold">
-                Six-digit code
+                {t('auth.sixDigit')}
                 <input
                   ref={otpRef}
                   autoFocus
@@ -542,7 +543,7 @@ export default function Auth({ register = false }) {
                 </p>
               )}
               <button className="btn-primary w-full" disabled={verifying || sending}>
-                {verifying ? 'Verifying…' : 'Verify code'}
+                {verifying ? t('auth.verifying') : t('auth.verify')}
               </button>
               <div className="flex flex-wrap justify-center gap-4 text-sm">
                 <button
@@ -554,8 +555,8 @@ export default function Auth({ register = false }) {
                   {resendBlocked
                     ? `Resend in ${formatCountdown(remainingSeconds)}`
                     : sending
-                      ? 'Sending code…'
-                      : 'Resend code'}
+                      ? t('auth.sending')
+                      : t('auth.resend')}
                 </button>
                 <button
                   type="button"
@@ -578,12 +579,12 @@ export default function Auth({ register = false }) {
             </form>
           )}
           <p className="text-center text-sm text-ink-soft">
-            {register ? 'Already joined? ' : 'New here? '}
+            {register ? t('auth.haveAccount') : t('auth.noAccount')}
             <Link
               className="font-bold text-primary-dark"
               to={register ? '/login' : '/register'}
             >
-              {register ? 'Sign in' : 'Create an account'}
+              {register ? t('auth.signIn') : t('auth.createAccount')}
             </Link>
           </p>
         </div>

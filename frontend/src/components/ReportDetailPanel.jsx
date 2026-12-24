@@ -283,6 +283,7 @@ export default function ReportDetailPanel({
         <Detail label="Location precision">
           {report.locationPrecision || 'approximate'}
         </Detail>
+        {report.anonymous && <Detail label="Reporter">Anonymous</Detail>}
       </dl>
       <p className="px-3 text-xs text-ink-soft">
         Approximate location | {report.coordinates?.coordinates?.join(', ')}.

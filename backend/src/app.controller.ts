@@ -1,7 +1,10 @@
 import {
+  Body,
   Controller,
   Get,
   Inject,
+  Logger,
+  Post,
   Req,
   ServiceUnavailableException,
   UnauthorizedException,
@@ -14,6 +17,7 @@ import { DataSource } from 'typeorm';
 import type { Redis } from 'ioredis';
 import type { Request } from 'express';
 import { AppService } from './app.service.js';
+import { ClientErrorDto } from './common/dto/client-error.dto.js';
 import { getMetricsSnapshot } from './common/request-metrics.middleware.js';
 import { REDIS_CLIENT } from './redis/redis.module.js';
 import { RolesGuard } from './modules/identity/guards/roles.guard.js';
@@ -22,6 +26,8 @@ import { UserRole } from './modules/identity/interfaces/identity.interface.js';
 
 @Controller()
 export class AppController {
+  private readonly logger = new Logger(AppController.name);
+
   constructor(
     private readonly appService: AppService,
     private readonly db: DataSource,
@@ -51,6 +57,26 @@ export class AppController {
       uptimeSeconds: Math.round(process.uptime()),
       timestamp: new Date().toISOString(),
     };
+  }
+
+  @Post('client-errors')
+  clientErrors(@Body() dto: ClientErrorDto) {
+    const events = dto.events?.length
+      ? dto.events
+      : dto.message
+        ? [{ message: dto.message, url: dto.url, stack: dto.stack }]
+        : [];
+    for (const item of events.slice(0, 20)) {
+      this.logger.warn(
+        JSON.stringify({
+          event: 'client.error',
+          message: item.message,
+          url: item.url,
+          stack: item.stack,
+        }),
+      );
+    }
+    return { ok: true };
   }
 
   @Get('metrics')

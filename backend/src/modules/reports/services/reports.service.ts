@@ -5,9 +5,10 @@ import {
   ForbiddenException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, DataSource } from 'typeorm';
+import { Repository, DataSource, In, EntityManager } from 'typeorm';
 import { Report } from '../entities/report.entity.js';
 import { Confirmation } from '../../incidents/entities/confirmation.entity.js';
+import { User } from '../../identity/entities/user.entity.js';
 import { ReportsRepository } from '../repositories/reports.repository.js';
 import {
   CreateReportDto,
@@ -37,10 +38,18 @@ import { formatPostcodeArea } from '../../postcode/utils/postcode.js';
 import { GeographyService } from '../../geography/geography.service.js';
 import type { ResolvedGeography } from '../../geography/interfaces/geography.interface.js';
 
+interface PresentViewer {
+  id?: string;
+  confirmations: Map<string, Confirmation>;
+}
+
 @Injectable()
 export class ReportsService {
   constructor(
     @InjectRepository(Report) private readonly reports: Repository<Report>,
+    @InjectRepository(Confirmation)
+    private readonly confirmations: Repository<Confirmation>,
+    @InjectRepository(User) private readonly users: Repository<User>,
     private readonly repository: ReportsRepository,
     private readonly db: DataSource,
     private readonly notifications: NotificationsService,
@@ -87,6 +96,7 @@ export class ReportsService {
           evidenceReferences: [],
           metadata: this.buildMetadata(dto.location, postcode, geography),
           state: ReportState.UNVERIFIED,
+          anonymous: dto.anonymous === true,
         }),
       );
       await this.notifications.notifyReport(report, manager);
@@ -95,14 +105,15 @@ export class ReportsService {
     return this.getReport(report.id);
   }
 
-  async getReport(id: string) {
+  async getReport(id: string, viewerId?: string) {
     const report = await this.repository.findById(id);
     if (!report || !PUBLIC_REPORT_STATES.includes(report.state as ReportState))
       throw new NotFoundException('Report not found');
-    return this.present(report);
+    const viewer = await this.buildViewer(viewerId, [report.id]);
+    return this.present(report, undefined, viewer);
   }
 
-  async getFeed(params: FeedQueryParams): Promise<any[] | FeedPage<any>> {
+  async getFeed(params: FeedQueryParams, viewerId?: string): Promise<any[] | FeedPage<any>> {
     if ((params.latitude === undefined) !== (params.longitude === undefined))
       throw new BadRequestException(
         'Latitude and longitude must be supplied together.',
@@ -118,9 +129,13 @@ export class ReportsService {
     const counts = await this.repository.countVerifiedByReporterIds([
       ...new Set(page.reports.map((report) => report.reporterId)),
     ]);
+    const viewer = await this.buildViewer(
+      viewerId,
+      page.reports.map((report) => report.id),
+    );
     const items = await Promise.all(
       page.reports.map((report) =>
-        this.present(report, counts.get(report.reporterId) ?? 0),
+        this.present(report, counts.get(report.reporterId) ?? 0, viewer),
       ),
     );
 
@@ -147,8 +162,14 @@ export class ReportsService {
     const verifiedReports = await this.reports.count({
       where: { reporterId: userId, state: ReportState.VERIFIED },
     });
+    const viewer = await this.buildViewer(
+      userId,
+      page.reports.map((report) => report.id),
+    );
     const items = await Promise.all(
-      page.reports.map((report) => this.present(report, verifiedReports)),
+      page.reports.map((report) =>
+        this.present(report, verifiedReports, viewer),
+      ),
     );
     const last = items[items.length - 1];
     return {
@@ -182,17 +203,45 @@ export class ReportsService {
     }));
   }
 
-  private async present(report: Report, verifiedReportCount?: number) {
-    const verifiedReports =
-      verifiedReportCount ??
-      (await this.reports.count({
-        where: { reporterId: report.reporterId, state: ReportState.VERIFIED },
-      }));
+  private async buildViewer(
+    viewerId: string | undefined,
+    reportIds: string[],
+  ): Promise<PresentViewer | undefined> {
+    if (!viewerId) return undefined;
+    const viewer: PresentViewer = { id: viewerId, confirmations: new Map() };
+    if (reportIds.length) {
+      const rows = await this.confirmations.find({
+        where: {
+          userId: viewerId,
+          reportIdOrIncidentId: In(reportIds),
+        },
+      });
+      for (const row of rows)
+        viewer.confirmations.set(row.reportIdOrIncidentId, row);
+    }
+    return viewer;
+  }
+
+  private async present(
+    report: Report,
+    verifiedReportCount?: number,
+    viewer?: PresentViewer,
+  ) {
+    const isOwner = Boolean(viewer?.id && viewer.id === report.reporterId);
+    const hideIdentity = report.anonymous && !isOwner;
+    const viewerConfirmation = viewer?.confirmations?.get(report.id);
+    const verifiedReports = hideIdentity
+      ? 0
+      : (verifiedReportCount ??
+        (await this.reports.count({
+          where: { reporterId: report.reporterId, state: ReportState.VERIFIED },
+        })));
     return {
       id: report.id,
       category: report.category,
       description: report.description,
-      reporterId: report.reporterId,
+      reporterId: hideIdentity ? null : report.reporterId,
+      anonymous: report.anonymous,
       observedAt: report.observedAt,
       submittedAt: report.submittedAt,
       areaName:
@@ -222,12 +271,25 @@ export class ReportsService {
       state: report.state,
       confirmationsCount: report.confirmationsCount,
       disputesCount: report.disputesCount,
-      reporter: {
-        id: report.reporterId,
-        displayName: report.reporter?.displayName || 'Resident',
-        verifiedReports,
-        trustedContributor: verifiedReports >= 10,
-      },
+      viewerConfirmed:
+        viewerConfirmation?.confirmationOrDispute === 'confirm' || undefined,
+      viewerConfirmedAt:
+        viewerConfirmation?.confirmationOrDispute === 'confirm'
+          ? viewerConfirmation.createdAt
+          : undefined,
+      reporter: hideIdentity
+        ? {
+            id: null,
+            displayName: 'Anonymous resident',
+            verifiedReports: 0,
+            trustedContributor: false,
+          }
+        : {
+            id: report.reporterId,
+            displayName: report.reporter?.displayName || 'Resident',
+            verifiedReports,
+            trustedContributor: verifiedReports >= 10,
+          },
     };
   }
 
@@ -439,42 +501,161 @@ export class ReportsService {
         throw new ForbiddenException('You cannot vote on your own report.');
       if (!VOTABLE_REPORT_STATES.includes(report.state as ReportState))
         throw new BadRequestException('This report is closed for voting.');
-      const key = { userId, reportIdOrIncidentId: dto.reportId };
-      const existing = await manager.findOneBy(Confirmation, key);
-      if (existing) {
-        existing.confirmationOrDispute = dto.action;
-        existing.firsthandFlag = dto.firsthand || false;
-        await manager.save(existing);
-      } else {
-        await manager.save(
-          Confirmation,
-          manager.create(Confirmation, {
-            ...key,
-            confirmationOrDispute: dto.action,
-            firsthandFlag: dto.firsthand || false,
-          }),
-        );
-      }
-      report.confirmationsCount = await manager.countBy(Confirmation, {
-        reportIdOrIncidentId: report.id,
-        confirmationOrDispute: 'confirm',
-      });
-      report.disputesCount = await manager.countBy(Confirmation, {
-        reportIdOrIncidentId: report.id,
-        confirmationOrDispute: 'dispute',
-      });
-      // Votes indicate community confidence; only moderators can verify a report.
-      if (report.state !== ReportState.VERIFIED) {
-        report.state =
-          report.disputesCount > 0
-            ? ReportState.DISPUTED
-            : report.confirmationsCount >= 2
-              ? ReportState.CORROBORATED
-              : ReportState.UNVERIFIED;
-      }
-      await manager.save(report);
+      await this.applyVote(
+        manager,
+        report,
+        userId,
+        dto.action,
+        dto.firsthand || false,
+      );
     });
-    return this.getReport(dto.reportId);
+    return this.getReport(dto.reportId, userId);
+  }
+
+  async recheckReport(userId: string, id: string) {
+    await this.db.transaction(async (manager) => {
+      const report = await manager.findOne(Report, {
+        where: { id },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!report) throw new NotFoundException('Report not found');
+      if (report.reporterId === userId)
+        throw new ForbiddenException('You cannot recheck your own report.');
+      if (!VOTABLE_REPORT_STATES.includes(report.state as ReportState))
+        throw new BadRequestException('This report is closed for voting.');
+      await this.applyVote(manager, report, userId, 'confirm', true, true);
+    });
+    return this.getReport(id, userId);
+  }
+
+  private async applyVote(
+    manager: EntityManager,
+    report: Report,
+    userId: string,
+    action: 'confirm' | 'dispute',
+    firsthand: boolean,
+    refreshTimestamp = false,
+  ) {
+    const key = { userId, reportIdOrIncidentId: report.id };
+    const existing = await manager.findOneBy(Confirmation, key);
+    if (existing) {
+      existing.confirmationOrDispute = action;
+      existing.firsthandFlag = firsthand;
+      if (refreshTimestamp) existing.createdAt = new Date();
+      await manager.save(existing);
+    } else {
+      await manager.save(
+        Confirmation,
+        manager.create(Confirmation, {
+          ...key,
+          confirmationOrDispute: action,
+          firsthandFlag: firsthand,
+        }),
+      );
+    }
+    report.confirmationsCount = await manager.countBy(Confirmation, {
+      reportIdOrIncidentId: report.id,
+      confirmationOrDispute: 'confirm',
+    });
+    report.disputesCount = await manager.countBy(Confirmation, {
+      reportIdOrIncidentId: report.id,
+      confirmationOrDispute: 'dispute',
+    });
+    // Votes indicate community confidence; only moderators can verify a report.
+    if (report.state !== ReportState.VERIFIED) {
+      report.state =
+        report.disputesCount > 0
+          ? ReportState.DISPUTED
+          : report.confirmationsCount >= 2
+            ? ReportState.CORROBORATED
+            : ReportState.UNVERIFIED;
+    }
+    await manager.save(report);
+  }
+
+  async leaderboard(params: {
+    lgaId?: string;
+    stateCode?: string;
+    days?: number;
+    limit?: number;
+  }) {
+    const days = Math.min(Math.max(params.days ?? 7, 1), 30);
+    const limit = Math.min(Math.max(params.limit ?? 10, 1), 25);
+    const since = new Date(Date.now() - days * 86_400_000);
+
+    const verifiedParams: unknown[] = [since];
+    let verifiedWhere = `state = 'verified' AND submitted_at >= $1 AND anonymous = false`;
+    const confirmParams: unknown[] = [since];
+    let confirmWhere = `c.created_at >= $1 AND c.confirmation_or_dispute = 'confirm'`;
+    if (params.lgaId) {
+      verifiedParams.push(params.lgaId);
+      verifiedWhere += ` AND lga_id = $${verifiedParams.length}`;
+      confirmParams.push(params.lgaId);
+      confirmWhere += ` AND r.lga_id = $${confirmParams.length}`;
+    } else if (params.stateCode) {
+      verifiedParams.push(params.stateCode);
+      verifiedWhere += ` AND state_code = $${verifiedParams.length}`;
+      confirmParams.push(params.stateCode);
+      confirmWhere += ` AND r.state_code = $${confirmParams.length}`;
+    }
+
+    const verified = await this.db.query(
+      `SELECT reporter_id AS "userId", COUNT(*)::int AS "verifiedCount"
+       FROM reports
+       WHERE ${verifiedWhere}
+       GROUP BY reporter_id`,
+      verifiedParams,
+    );
+    const confirms = await this.db.query(
+      `SELECT c.user_id AS "userId", COUNT(*)::int AS "confirmCount"
+       FROM confirmations c
+       INNER JOIN reports r ON r.id = c.report_id_or_incident_id
+       WHERE ${confirmWhere}
+       GROUP BY c.user_id`,
+      confirmParams,
+    );
+
+    const byUser = new Map<
+      string,
+      { verifiedReports: number; confirmations: number; score: number }
+    >();
+    const touch = (userId: string) => {
+      if (!byUser.has(userId))
+        byUser.set(userId, { verifiedReports: 0, confirmations: 0, score: 0 });
+      return byUser.get(userId)!;
+    };
+    for (const row of verified) {
+      const entry = touch(row.userId);
+      entry.verifiedReports = row.verifiedCount;
+      entry.score += row.verifiedCount * 3;
+    }
+    for (const row of confirms) {
+      const entry = touch(row.userId);
+      entry.confirmations = row.confirmCount;
+      entry.score += row.confirmCount;
+    }
+
+    const ranked = [...byUser.entries()]
+      .sort((a, b) => b[1].score - a[1].score || a[0].localeCompare(b[0]))
+      .slice(0, limit);
+    const users = ranked.length
+      ? await this.users.find({
+          where: { id: In(ranked.map(([id]) => id)) },
+        })
+      : [];
+    const names = new Map(users.map((user) => [user.id, user.displayName]));
+
+    return {
+      windowDays: days,
+      items: ranked.map(([userId, entry], index) => ({
+        rank: index + 1,
+        userId,
+        displayName: names.get(userId) || 'Resident',
+        score: entry.score,
+        verifiedReports: entry.verifiedReports,
+        confirmations: entry.confirmations,
+      })),
+    };
   }
 
   async deleteReport(userId: string, id: string) {
