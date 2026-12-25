@@ -1,11 +1,27 @@
 import { useEffect, useState } from 'react';
+import { useT } from '../i18n/index.jsx';
 
 const MOBILE_PRIMARY = [
-  { tab: 'Nearby', label: 'Home', icon: 'home' },
-  { tab: 'Report', label: 'Report', icon: 'report' },
-  { tab: 'Notifications', label: 'Inbox', icon: 'bell' },
-  { tab: 'SOS', label: 'SOS', icon: 'shield' },
+  { tab: 'Nearby', labelKey: 'tab.nearby', icon: 'home' },
+  { tab: 'Report', labelKey: 'tab.report', icon: 'report' },
+  { tab: 'Notifications', labelKey: 'tab.notifications', icon: 'bell' },
+  { tab: 'SOS', labelKey: 'tab.sos', icon: 'shield' },
 ];
+
+const TAB_LABEL_KEYS = {
+  Nearby: 'tab.nearby',
+  Map: 'tab.map',
+  Report: 'tab.report',
+  'My reports': 'tab.myReports',
+  Leaderboard: 'tab.leaderboard',
+  SOS: 'tab.sos',
+  Community: 'tab.community',
+  Notifications: 'tab.notifications',
+  Preferences: 'tab.preferences',
+  Moderation: 'tab.moderation',
+  Operations: 'tab.operations',
+  Admin: 'tab.admin',
+};
 
 function NavIcon({ name, className = 'size-5' }) {
   return (
@@ -80,7 +96,9 @@ function tabIcon(tab) {
 }
 
 export default function DashboardNav({ tabs, tab, onChange, unread = 0 }) {
+  const t = useT();
   const [moreOpen, setMoreOpen] = useState(false);
+  const label = (name) => t(TAB_LABEL_KEYS[name] || name);
   const primaryTabs = new Set(MOBILE_PRIMARY.map((item) => item.tab));
 
   useEffect(() => {
@@ -125,7 +143,7 @@ export default function DashboardNav({ tabs, tab, onChange, unread = 0 }) {
             }`}
             onClick={() => onChange(item)}
           >
-            {item}
+            {label(item)}
             {item === 'Notifications' && unread > 0 ? ` (${unread})` : ''}
           </button>
         ))}
@@ -149,7 +167,7 @@ export default function DashboardNav({ tabs, tab, onChange, unread = 0 }) {
                 }`}
               >
                 <NavIcon name={item.icon} />
-                <span>{item.label}</span>
+                <span>{t(item.labelKey)}</span>
                 {item.tab === 'Notifications' && unread > 0 && (
                   <span className="absolute top-1.5 right-[calc(50%-1.25rem)] grid min-w-4 place-items-center rounded-full bg-red-600 px-1 text-[9px] leading-4 font-bold text-white">
                     {unread > 9 ? '9+' : unread}
@@ -218,7 +236,7 @@ export default function DashboardNav({ tabs, tab, onChange, unread = 0 }) {
                 >
                   <NavIcon name={tabIcon(item)} />
                   <span>
-                    {item}
+                    {label(item)}
                     {item === 'Notifications' && unread > 0
                       ? ` (${unread})`
                       : ''}

@@ -1,9 +1,10 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import ReportDetailPanel from './ReportDetailPanel.jsx';
+import { I18nProvider } from '../i18n/index.jsx';
 import { api } from '../lib/api.js';
 
-vi.mock('../lib/api.js', () => ({ api: vi.fn() }));
+vi.mock('../lib/api.js', () => ({ api: vi.fn(), session: () => null }));
 
 const report = {
   id: 'report-1',
@@ -44,12 +45,14 @@ describe('ReportDetailPanel appeals', () => {
   it('lets the report author appeal a moderator decision', async () => {
     const user = userEvent.setup();
     render(
-      <ReportDetailPanel
-        report={report}
-        profile={{ id: 'user-1' }}
-        moderator={false}
-        onClose={vi.fn()}
-      />,
+      <I18nProvider>
+        <ReportDetailPanel
+          report={report}
+          profile={{ id: 'user-1' }}
+          moderator={false}
+          onClose={vi.fn()}
+        />
+      </I18nProvider>,
     );
 
     expect(

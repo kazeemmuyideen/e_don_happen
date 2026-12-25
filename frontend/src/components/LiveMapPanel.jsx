@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useT } from '../i18n/index.jsx';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { api } from '../lib/api.js';
@@ -47,6 +48,7 @@ export default function LiveMapPanel({
   category = '',
   onOpenReport,
 }) {
+  const t = useT();
   const [points, setPoints] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -308,7 +310,7 @@ export default function LiveMapPanel({
             aria-pressed={showHazards}
             onClick={() => setShowHazards((value) => !value)}
           >
-            {showHazards ? 'Hazards on' : 'Hazards'}
+            {showHazards ? t('map.hazardsOn') : t('map.hazards')}
           </button>
           <button
             type="button"
@@ -316,7 +318,7 @@ export default function LiveMapPanel({
             disabled={loading}
             onClick={() => void load()}
           >
-            {loading ? 'Updating…' : 'Refresh map'}
+            {loading ? 'Updating…' : t('map.refresh')}
           </button>
         </div>
       </div>

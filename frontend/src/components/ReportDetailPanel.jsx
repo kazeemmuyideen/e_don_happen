@@ -3,6 +3,7 @@ import { api } from '../lib/api.js';
 import { formatTimestamp } from '../lib/format.js';
 import { formatPostcodeArea } from '../lib/postcode.js';
 import { shareReport } from '../lib/share.js';
+import { useT } from '../i18n/index.jsx';
 import { STATUS_HELP } from '../data/areas.js';
 import ReasonTemplates from './ReasonTemplates.jsx';
 import StatusBadge from './StatusBadge.jsx';
@@ -45,6 +46,7 @@ export default function ReportDetailPanel({
   onSubscribe,
   children,
 }) {
+  const t = useT();
   const own = Boolean(profile?.id) && report.reporterId === profile.id;
   const canViewModeration = Boolean(profile) && (moderator || own);
   const [evidence, setEvidence] = useState(null);
@@ -127,14 +129,14 @@ export default function ReportDetailPanel({
       const result = await shareReport(report);
       setShareMessage(
         result === 'copied'
-          ? 'Report link copied.'
+          ? t('share.copied')
           : result === 'shared'
-            ? 'Report shared.'
+            ? t('action.share')
             : '',
       );
     } catch (error) {
       setShareMessage(
-        error instanceof Error ? error.message : 'Could not share this report.',
+        error instanceof Error ? error.message : t('share.failed'),
       );
     }
   }
@@ -221,10 +223,10 @@ export default function ReportDetailPanel({
             disabled={busy}
             className="text-sm font-semibold underline disabled:opacity-50"
           >
-            Share report
+            {t('action.share')}
           </button>
           <button type="button" onClick={onClose} className="text-sm underline">
-            Close detail
+            {t('action.close')}
           </button>
         </div>
       </div>

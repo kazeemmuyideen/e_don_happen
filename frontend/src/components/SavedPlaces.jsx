@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useT } from '../i18n/index.jsx';
 
 const TARGETS = [
   ['feed', 'Feed'],
@@ -6,7 +7,7 @@ const TARGETS = [
   ['notifications', 'Alerts'],
 ];
 
-const QUICK_LABELS = ['', 'Home', 'Work', 'School'];
+const QUICK_LABEL_KEYS = ['', 'place.home', 'place.work', 'place.school'];
 
 export default function SavedPlaces({
   places = [],
@@ -16,6 +17,7 @@ export default function SavedPlaces({
   onApply,
   onLabel,
 }) {
+  const t = useT();
   const [source, setSource] = useState('feed');
   const [label, setLabel] = useState('');
   const current = currents[source];
@@ -26,7 +28,7 @@ export default function SavedPlaces({
       className="rounded-3xl border border-ink/10 bg-white p-5 shadow-sm"
     >
       <h2 id="saved-places-heading" className="font-bold">
-        Saved places
+        {t('place.savedTitle')}
       </h2>
       <p className="mt-2 text-xs leading-relaxed text-ink-soft">
         Keep a short list of postcodes you check often. Apply one to the feed,
@@ -57,9 +59,9 @@ export default function SavedPlaces({
           value={label}
           onChange={(event) => setLabel(event.target.value)}
         >
-          {QUICK_LABELS.map((option) => (
+          {QUICK_LABEL_KEYS.map((option) => (
             <option key={option || 'none'} value={option}>
-              {option || 'No name'}
+              {option ? t(option) : 'No name'}
             </option>
           ))}
         </select>
@@ -122,9 +124,9 @@ export default function SavedPlaces({
                       value={place.label || ''}
                       onChange={(event) => onLabel(place.id, event.target.value)}
                     >
-                      {QUICK_LABELS.map((option) => (
+                      {QUICK_LABEL_KEYS.map((option) => (
                         <option key={option || 'none'} value={option}>
-                          {option || 'None'}
+                          {option ? t(option) : 'None'}
                         </option>
                       ))}
                     </select>

@@ -1,5 +1,10 @@
 const KEY = 'signal:saved-places';
 const MAX_PLACES = 8;
+const LEGACY_LABELS = {
+  Home: 'place.home',
+  Work: 'place.work',
+  School: 'place.school',
+};
 
 function placeId() {
   if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID();
@@ -9,9 +14,14 @@ function placeId() {
 export function listSavedPlaces() {
   try {
     const data = JSON.parse(localStorage.getItem(KEY) || '[]');
-    return Array.isArray(data)
-      ? data.filter((place) => place && place.postcode).slice(0, MAX_PLACES)
-      : [];
+    if (!Array.isArray(data)) return [];
+    return data
+      .filter((place) => place && place.postcode)
+      .slice(0, MAX_PLACES)
+      .map((place) => {
+        const label = LEGACY_LABELS[place.label] || place.label;
+        return label ? { ...place, label } : place;
+      });
   } catch {
     return [];
   }

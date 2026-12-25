@@ -20,6 +20,7 @@ import LocationSetup from '../components/LocationSetup.jsx';
 import SafetyNotice from '../components/SafetyNotice.jsx';
 import { disablePush } from '../lib/push.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useT } from '../i18n/index.jsx';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { api, isOfflineError, logout, session } from '../lib/api.js';
 import {
@@ -95,6 +96,7 @@ function Skeleton({ label }) {
 }
 
 export default function Dashboard() {
+  const t = useT();
   const navigate = useNavigate();
   const { pathname, search } = useLocation();
   const locationRef = useRef({ pathname, search });
@@ -856,7 +858,7 @@ export default function Dashboard() {
       setReports((previous) =>
         previous.map((item) => (item.id === updated.id ? updated : item)),
       );
-    }, 'Thanks. Your recheck keeps neighbours informed.');
+    }, t('pulse.rechecked'));
   }
 
   async function moderate(report, newState, moderationReason) {
@@ -1011,10 +1013,9 @@ export default function Dashboard() {
             <path d="M12 8v5M12 16h.01" />
           </svg>
         </span>
-        <h3 className="mt-4 text-lg font-bold">Nothing here yet</h3>
+        <h3 className="mt-4 text-lg font-bold">{t('empty.feedTitle')}</h3>
         <p className="mx-auto mt-2 max-w-sm text-sm text-ink-soft">
-          No public reports match this area and category. Be the first
-          neighbour to share what you saw.
+          {t('empty.feedBody')}
         </p>
         <button
           type="button"
@@ -1129,7 +1130,7 @@ export default function Dashboard() {
               className="rounded-full border border-primary/50 bg-primary-soft px-3 py-1.5 text-xs font-bold text-primary-dark transition hover:bg-primary/20 disabled:opacity-40"
               onClick={() => recheck(report)}
             >
-              Still happening? Recheck now
+              {t('pulse.stillHappening')} Recheck now
             </button>
           </p>
         )}
@@ -1153,16 +1154,16 @@ export default function Dashboard() {
               className="rounded-full border border-ink/15 px-3 py-2 text-xs font-bold disabled:opacity-40"
               disabled={busy || own || !votable.includes(report.state)}
               onClick={() => vote(report, 'confirm')}
-              aria-label="Confirm you saw this firsthand"
+              aria-label={t('action.confirm')}
             >
-              Confirm | {report.confirmationsCount || 0}
+              {t('action.confirm')} | {report.confirmationsCount || 0}
             </button>
             <button
               className="rounded-full border border-ink/15 px-3 py-2 text-xs font-bold disabled:opacity-40"
               disabled={busy || own || !votable.includes(report.state)}
               onClick={() => vote(report, 'dispute')}
             >
-              Dispute | {report.disputesCount || 0}
+              {t('action.dispute')} | {report.disputesCount || 0}
             </button>
           </div>
         </div>
@@ -1234,7 +1235,7 @@ export default function Dashboard() {
               disabled={busy || refreshing}
               onClick={refresh}
             >
-              {refreshing ? 'Refreshing…' : 'Refresh'}
+              {refreshing ? 'Refreshing…' : t('action.refresh')}
             </button>
             <button
               className="btn-ghost"
@@ -1250,7 +1251,7 @@ export default function Dashboard() {
                 }
               }}
             >
-              Sign out
+              {t('action.signOut')}
             </button>
           </div>
         </div>
@@ -1292,7 +1293,7 @@ export default function Dashboard() {
                       className="rounded-full border border-primary/40 bg-primary-soft px-3 py-1.5 text-xs font-bold text-primary-dark transition hover:bg-primary/20"
                       onClick={() => applyPlace('feed', place)}
                     >
-                      {place.label}
+                      {t(place.label)}
                       <span className="ml-1.5 font-mono font-normal opacity-70">
                         {place.display}
                       </span>
@@ -1624,10 +1625,9 @@ export default function Dashboard() {
                     className="mt-0.5 size-4 accent-[var(--color-primary,#0d7a4f)]"
                   />
                   <span>
-                    <span className="font-bold">Post anonymously</span>
+                    <span className="font-bold">{t('anon.toggle')}</span>
                     <span className="mt-1 block text-xs text-ink-soft">
-                      Your name is hidden from other residents. Moderators can
-                      still see who posted for safety.
+                      {t('anon.help')}
                     </span>
                   </span>
                 </label>
@@ -1641,7 +1641,7 @@ export default function Dashboard() {
                   {form.anonymous ? ' | Anonymous' : ''}
                 </div>
                 <button disabled={busy} className="btn-primary">
-                  {busy ? 'Saving...' : 'Publish report'}
+                  {busy ? 'Saving...' : t('action.post')}
                 </button>
               </form>
             )}
@@ -1758,7 +1758,7 @@ export default function Dashboard() {
                               <path d="M10 21h4" />
                             </svg>
                           </span>
-                          <p className="mt-3 font-bold">Your inbox is quiet</p>
+                          <p className="mt-3 font-bold">{t('empty.inboxTitle')}</p>
                           <p className="mx-auto mt-1 max-w-sm text-sm text-ink-soft">
                             Turn on your alert preferences and publish a report
                             to start receiving updates for your area.
@@ -1781,7 +1781,7 @@ export default function Dashboard() {
                           disabled={inboxLoadingMore}
                           onClick={() => void loadMoreInbox()}
                         >
-                          {inboxLoadingMore ? 'Loading…' : 'Load older updates'}
+                          {inboxLoadingMore ? 'Loading…' : t('action.loadMore')}
                         </button>
                       </div>
                     )}
@@ -1791,10 +1791,9 @@ export default function Dashboard() {
             )}
             {tab === 'Leaderboard' && (
               <div className={panel}>
-                <h2 className="text-xl font-bold">Neighbourhood leaderboard</h2>
+                <h2 className="text-xl font-bold">{t('leader.title')}</h2>
                 <p className="mt-2 text-sm text-ink-soft">
-                  Top contributors in your area. Verified reports score 3
-                  points; each confirmed observation adds 1 point.
+                  {t('leader.subtitle')}
                 </p>
                 <PanelError error={errors.leaderboard} onRetry={fetchLeaderboard} />
                 {loading.leaderboard && !leaderboardLoaded ? (
@@ -1821,8 +1820,8 @@ export default function Dashboard() {
                             {entry.displayName || 'Resident'}
                           </span>
                           <span className="block text-xs text-ink-soft">
-                            {entry.verifiedReports} verified ·{' '}
-                            {entry.confirmations} confirmations
+                            {entry.verifiedReports} {t('leader.verified')} ·{' '}
+                            {entry.confirmations} {t('leader.confirms')}
                           </span>
                         </span>
                         <span className="text-lg font-black text-ink">
@@ -1833,8 +1832,7 @@ export default function Dashboard() {
                   </ol>
                 ) : (
                   <p className="mt-5 text-sm text-ink-soft">
-                    No leaderboard yet. Confirm and publish reports to appear
-                    here.
+                    {t('leader.empty')}
                   </p>
                 )}
               </div>
