@@ -1,15 +1,25 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import MyReportsPanel from './MyReportsPanel.jsx';
+import { I18nProvider } from '../i18n/index.jsx';
 import { api } from '../lib/api.js';
 
 vi.mock('../lib/api.js', () => ({
   api: vi.fn(),
   isOfflineError: vi.fn(() => false),
+  session: () => null,
 }));
 
 function renderReport(report) {
   return <p key={report.id}>{report.description}</p>;
+}
+
+function renderPanel() {
+  return render(
+    <I18nProvider>
+      <MyReportsPanel renderReport={renderReport} />
+    </I18nProvider>,
+  );
 }
 
 describe('MyReportsPanel', () => {
@@ -29,7 +39,7 @@ describe('MyReportsPanel', () => {
         nextCursor: null,
       });
 
-    render(<MyReportsPanel renderReport={renderReport} />);
+    renderPanel();
 
     expect(await screen.findByText('First report')).toBeInTheDocument();
     expect(api).toHaveBeenCalledWith('/reports/mine?limit=20');
@@ -51,7 +61,7 @@ describe('MyReportsPanel', () => {
     const user = userEvent.setup();
     api.mockResolvedValue({ items: [], nextCursor: null });
 
-    render(<MyReportsPanel renderReport={renderReport} />);
+    renderPanel();
     await waitFor(() =>
       expect(api).toHaveBeenCalledWith('/reports/mine?limit=20'),
     );
@@ -85,7 +95,7 @@ describe('MyReportsPanel', () => {
         nextCursor: null,
       });
 
-    render(<MyReportsPanel renderReport={renderReport} />);
+    renderPanel();
 
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('Server unavailable');

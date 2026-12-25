@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, isOfflineError } from '../lib/api.js';
 import { CATEGORIES } from '../data/areas.js';
+import ReportOwnerActions from './ReportOwnerActions.jsx';
 
 const field =
   'w-full rounded-xl border border-ink/15 bg-white px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-primary';
@@ -167,7 +168,21 @@ export default function MyReportsPanel({ renderReport, refreshKey = 0 }) {
           <span className="sr-only">Loading your reports</span>
         </div>
       ) : items.length ? (
-        items.map((report) => renderReport(report))
+        items.map((report) => (
+          <div key={report.id}>
+            {renderReport(report)}
+            <ReportOwnerActions
+              report={report}
+              onUpdated={(updated) =>
+                setItems((current) =>
+                  current.map((item) =>
+                    item.id === updated.id ? { ...item, ...updated } : item,
+                  ),
+                )
+              }
+            />
+          </div>
+        ))
       ) : error ? null : (
         <div className={`${panel} py-12 text-center`}>
           <h3 className="text-lg font-bold">

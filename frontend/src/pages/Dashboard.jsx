@@ -1370,6 +1370,15 @@ export default function Dashboard() {
                   moderate(selected, state, moderationReason)
                 }
                 onSubscribe={subscribeFromReport}
+                onUpdated={(updated) => {
+                  setSelected(updated);
+                  setReports((previous) =>
+                    previous.map((item) =>
+                      item.id === updated.id ? { ...item, ...updated } : item,
+                    ),
+                  );
+                  setMyReportsVersion((version) => version + 1);
+                }}
               >
                 {card(selected)}
                 <EvidencePanel

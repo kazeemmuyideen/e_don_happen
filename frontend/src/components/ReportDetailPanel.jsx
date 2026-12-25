@@ -6,6 +6,7 @@ import { shareReport } from '../lib/share.js';
 import { useT } from '../i18n/index.jsx';
 import { STATUS_HELP } from '../data/areas.js';
 import ReasonTemplates from './ReasonTemplates.jsx';
+import ReportOwnerActions from './ReportOwnerActions.jsx';
 import StatusBadge from './StatusBadge.jsx';
 
 const field =
@@ -44,6 +45,7 @@ export default function ReportDetailPanel({
   onClose,
   onModerate,
   onSubscribe,
+  onUpdated,
   children,
 }) {
   const t = useT();
@@ -317,6 +319,15 @@ export default function ReportDetailPanel({
         </div>
       )}
       {children}
+      {own && report.state !== 'removed' && (
+        <ReportOwnerActions
+          report={report}
+          onUpdated={(updated) => {
+            onUpdated?.(updated);
+          }}
+          className="mx-2"
+        />
+      )}
       <div className={`${panel} space-y-2`}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="font-bold">Evidence summary</h3>
