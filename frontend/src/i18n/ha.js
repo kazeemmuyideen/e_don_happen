@@ -136,4 +136,11 @@ export const ha = {
   'owner.notEditable': 'An sake wannan rahoto kuma ba za a iya gyarawa ba.',
   'owner.description': 'Bayani',
   'owner.observedAt': 'Lokacin da aka gani',
+  'composer.evidenceTitle': 'Ƙara hotuna',
+  'composer.evidenceHint': 'Har da hotuna 4 (PNG, JPEG ko WebP, 5 MB ɗaya). Za a haɗa su nan da nan bayan ka buga, kuma za a ɓoye har an yarda da su.',
+  'composer.evidenceReady': 'Hotuna {count} sun shirya su haɗa bayan bugawa.',
+  'composer.evidenceRemove': 'Cire hotuna',
+  'composer.evidenceUploaded': 'An haɗa hotuna {count} da rahotanka.',
+  'composer.evidencePartial': 'An haɗa hotuna {uploaded}, {failed} ya gaza. Buɗe rahoto don ƙari.',
+  'composer.evidenceNoneAttached': 'An buga rahotanka amma ba a haɗa hotuna ba. Buɗe rahoto don ƙara su.',
 };

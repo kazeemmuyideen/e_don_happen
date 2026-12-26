@@ -136,4 +136,11 @@ export const pcm = {
   'owner.notEditable': 'People don check this report, you no fit edit am again.',
   'owner.description': 'Description',
   'owner.observedAt': 'When you see am',
+  'composer.evidenceTitle': 'Add photo',
+  'composer.evidenceHint': 'Maximum 4 photo (PNG, JPEG or WebP, 5 MB each). Dem go attach am after you publish, dem go hide am until moderator check am.',
+  'composer.evidenceReady': '{count} photo dey ready to attach after you publish.',
+  'composer.evidenceRemove': 'Remove photo',
+  'composer.evidenceUploaded': 'We don attach {count} photo to your report.',
+  'composer.evidencePartial': '{uploaded} photo attach, {failed} fail. Open the report try again.',
+  'composer.evidenceNoneAttached': 'Your report don publish, but we no fit attach photo. Open the report add am.',
 };

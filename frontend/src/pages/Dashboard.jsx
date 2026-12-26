@@ -9,6 +9,7 @@ import AnalyticsPanel from '../components/AnalyticsPanel.jsx';
 import AdminUsersPanel from '../components/AdminUsersPanel.jsx';
 import ConnectionStatus from '../components/ConnectionStatus.jsx';
 import ReportDetailPanel from '../components/ReportDetailPanel.jsx';
+import ComposerEvidence, { uploadStagedFiles } from '../components/ComposerEvidence.jsx';
 import SavedPlaces from '../components/SavedPlaces.jsx';
 import AccountDataPanel from '../components/AccountDataPanel.jsx';
 import MyReportsPanel from '../components/MyReportsPanel.jsx';
@@ -162,6 +163,7 @@ export default function Dashboard() {
     observedAt: '',
     anonymous: false,
   });
+  const [stagedFiles, setStagedFiles] = useState([]);
   const [queueFilters, setQueueFilters] = useState({
     category: '',
     status: '',
@@ -812,19 +814,48 @@ export default function Dashboard() {
         observedAt: '',
         anonymous: false,
       };
+      const staged = stagedFiles;
       try {
         const report = await api('/reports', { method: 'POST', body });
         setForm(reset);
         setReportPostcode(null);
-        setSelected(report);
+        let notice = 'Report saved. It starts as unverified until review.';
+        if (staged.length) {
+          const result = await uploadStagedFiles(report.id, staged);
+          setStagedFiles([]);
+          if (result.failed === 0) {
+            notice = t('composer.evidenceUploaded', {
+              count: result.uploaded,
+            });
+          } else if (result.uploaded === 0) {
+            notice = t('composer.evidenceNoneAttached');
+          } else {
+            notice = t('composer.evidencePartial', {
+              uploaded: result.uploaded,
+              failed: result.failed,
+            });
+          }
+          const refreshed = await api(`/reports/${report.id}`).catch(
+            () => report,
+          );
+          setSelected(refreshed);
+        } else {
+          setSelected(report);
+        }
         changeTab('Nearby', { report: report.id });
-        showNotice('Report saved. It starts as unverified until review.');
+        showNotice(notice);
       } catch (err) {
         if (!isOfflineError(err)) throw err;
         await enqueueDraft({ path: '/reports', method: 'POST', body });
         setForm(reset);
+        const hadStaged = staged.length > 0;
+        setStagedFiles([]);
         await loadDrafts();
-        showNotice('You are offline. Your report is saved on this device and will send automatically.');
+        showNotice(
+          hadStaged
+            ? `You are offline. Your report is saved on this device and will send automatically. ${t('composer.evidenceNoneAttached')}`
+            : 'You are offline. Your report is saved on this device and will send automatically.',
+        );
       }
     });
   }
@@ -1624,6 +1655,10 @@ export default function Dashboard() {
                     }
                   />
                 </label>
+                <ComposerEvidence
+                  files={stagedFiles}
+                  onFilesChange={setStagedFiles}
+                />
                 <label className="flex items-start gap-3 rounded-xl border border-ink/10 bg-white p-4 text-sm">
                   <input
                     type="checkbox"

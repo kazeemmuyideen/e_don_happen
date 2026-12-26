@@ -135,4 +135,11 @@ export const en = {
   'owner.notEditable': 'This report has been reviewed and can no longer be edited.',
   'owner.description': 'Description',
   'owner.observedAt': 'Observed time',
+  'composer.evidenceTitle': 'Add photos',
+  'composer.evidenceHint': 'Up to 4 images (PNG, JPEG or WebP, 5 MB each). They attach right after you publish and stay hidden until a moderator approves them.',
+  'composer.evidenceReady': '{count} photo(s) ready to attach after publishing.',
+  'composer.evidenceRemove': 'Remove photo',
+  'composer.evidenceUploaded': '{count} photo(s) attached to your report.',
+  'composer.evidencePartial': '{uploaded} photo(s) attached, {failed} failed. Open the report to retry.',
+  'composer.evidenceNoneAttached': 'Your report was published, but photos could not be attached. Open the report to add them.',
 };

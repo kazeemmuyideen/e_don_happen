@@ -136,4 +136,11 @@ export const yo = {
   'owner.notEditable': 'A ti ṣàlàyé ìpoló yìí kò sín sí ṣàtúnṣe mọ́.',
   'owner.description': 'Àlàyé',
   'owner.observedAt': 'Àkókò tí a rí',
+  'composer.evidenceTitle': 'Fi awọ kun',
+  'composer.evidenceHint': 'Tí ìwo pé 4 awọ (PNG, JPEG tàbí WebP, 5 MB kọ̀kan). Wọ́n yóò so padà bí o bá ti fọwọ́ sílẹ̀ tí kò tí a ṣàlàyé.',
+  'composer.evidenceReady': 'Awọ {count} ti ṣetán láti so padà lẹ́yìn ìfọwọ́ sílẹ̀.',
+  'composer.evidenceRemove': 'Yọ awọ kúrò',
+  'composer.evidenceUploaded': 'A so awọ {count} padà sí ìpolówó rẹ.',
+  'composer.evidencePartial': 'A so awọ {uploaded} padà, {failed} kùṣẹ́. Rí ìpoló náà láti tún wọ́n sì.',
+  'composer.evidenceNoneAttached': 'A ti fọwọ́ sílẹ̀ ìpolówó rẹ, ṣùgbọ́n kò lè so awọ padà. Rí ìpoló náà láti fi wọ́n kun.',
 };

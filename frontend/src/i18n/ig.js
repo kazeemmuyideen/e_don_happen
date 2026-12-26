@@ -136,4 +136,11 @@ export const ig = {
   'owner.notEditable': 'A chọtara mgbanwe a wee ghọtaghị ike ị dezie ya ọzọ.',
   'owner.description': 'Nkọwa',
   'owner.observedAt': 'Oge a huru',
+  'composer.evidenceTitle': 'Tinye mgbasa ozi mpr',
+  'composer.evidenceHint': 'Ruopụtara ọtụla ọsọ 4 (PNG, JPEG ma ọ bụ WebP, 5 MB ọ bụla). A ga-ejikọrịta ha ozugbo ị tinyere ya, ma ghọọla ka onye njikwa kwadonrị ha.',
+  'composer.evidenceReady': 'Mgbasa ozi {count} dị ọrụ ịjikọrịta mgbe ị tinyere ya.',
+  'composer.evidenceRemove': 'Wepụ mgbasa ozi',
+  'composer.evidenceUploaded': 'E jikọrịta mgbasa ozi {count} na mgbanwe gị.',
+  'composer.evidencePartial': 'E jikọrịta {uploaded}, {failed} dara. Meghee mgbanwe iji tinye ọzọ.',
+  'composer.evidenceNoneAttached': 'A tinyere mgbanwe gị mana ekweghị ike ijikọrịta mgbasa ozi. Meghee mgbanwe iji tinye ha.',
 };

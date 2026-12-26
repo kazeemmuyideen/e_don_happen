@@ -5,8 +5,8 @@ import { deviceId } from '../lib/device.js';
 const field =
   'w-full rounded-xl border border-ink/15 bg-white px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-primary';
 const panel = 'rounded-3xl border border-ink/10 bg-white p-5 shadow-sm';
-const ALLOWED_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
-const MAX_BYTES = 5 * 1024 * 1024;
+export const ALLOWED_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+export const MAX_BYTES = 5 * 1024 * 1024;
 
 function scanBadgeClasses(state) {
   if (state === 'clean') return 'bg-green-100 text-green-800';
@@ -20,7 +20,7 @@ function formatSize(bytes) {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-function validateFile(file) {
+export function validateFile(file) {
   const extensionOk = /\.(jpe?g|png|webp)$/i.test(file.name);
   if (
     !ALLOWED_MIME_TYPES.includes(file.type) &&
