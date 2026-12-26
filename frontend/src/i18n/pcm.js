@@ -167,4 +167,5 @@ export const pcm = {
   'community.transferConfirm': 'Transfer community admin give {name}? You no go be community admin again.',
   'community.transferred': 'Community admin don transfer give {name}.',
   'community.findAccount': 'Find account',
+  'map.hazardsNote': 'Illustrative zones — no be official warning.',
 };

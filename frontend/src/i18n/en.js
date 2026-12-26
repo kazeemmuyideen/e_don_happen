@@ -166,4 +166,5 @@ export const en = {
   'community.transferConfirm': 'Transfer admin of this community to {name}? You will no longer be the community admin.',
   'community.transferred': 'Community admin transferred to {name}.',
   'community.findAccount': 'Find account',
+  'map.hazardsNote': 'Illustrative zones — not official warnings.',
 };

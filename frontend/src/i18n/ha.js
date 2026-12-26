@@ -167,4 +167,5 @@ export const ha = {
   'community.transferConfirm': 'Canja shugaban wannan al\'umma ga {name}? Za ka rasa shugabantar al\'umma.',
   'community.transferred': 'An canja shugabantar al\'umma ga {name}.',
   'community.findAccount': 'Nemi asusu',
+  'map.hazardsNote': 'Filayen bayyana — ba ainiyar gargaɗa ba.',
 };

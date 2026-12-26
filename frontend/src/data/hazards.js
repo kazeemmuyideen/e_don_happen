@@ -81,6 +81,114 @@ export const LAGOS_HAZARDS = [
   },
 ];
 
+/** Approximate circular risk zone as a polygon ring ([lat, lng] pairs). */
+export function circlePolygon(lat, lng, radiusKm, points = 16) {
+  const ring = [];
+  const latDeg = radiusKm / 111;
+  for (let i = 0; i < points; i += 1) {
+    const angle = (i / points) * Math.PI * 2;
+    const dy = Math.sin(angle) * latDeg;
+    const dx = Math.cos(angle) * latDeg;
+    ring.push([
+      Number((lat + dy).toFixed(4)),
+      Number((lng + dx / Math.max(0.2, Math.cos((lat * Math.PI) / 180))).toFixed(4)),
+    ]);
+  }
+  return ring;
+}
+
+// Illustrative nationwide risk zones (flood/erosion-prone corridors).
+// Approximate geometry for a caution overlay only — not an official
+// flood map, warning system, or emergency guidance.
+export const NATIONWIDE_HAZARDS = [
+  {
+    id: 'ph-waterfront',
+    name: 'Port Harcourt waterfront',
+    severity: 'high',
+    polygon: circlePolygon(4.8156, 7.0496, 18),
+  },
+  {
+    id: 'yenagoa-creeks',
+    name: 'Yenagoa creek plains',
+    severity: 'high',
+    polygon: circlePolygon(4.929, 6.266, 22),
+  },
+  {
+    id: 'warri-effurun',
+    name: 'Warri–Effurun lowlands',
+    severity: 'high',
+    polygon: circlePolygon(5.517, 5.75, 16),
+  },
+  {
+    id: 'calabar-coast',
+    name: 'Calabar coastal belt',
+    severity: 'medium',
+    polygon: circlePolygon(4.95, 8.33, 15),
+  },
+  {
+    id: 'onitsha-river',
+    name: 'Onitsha river banks',
+    severity: 'medium',
+    polygon: circlePolygon(6.145, 6.81, 12),
+  },
+  {
+    id: 'lokoja-confluence',
+    name: 'Niger–Benue confluence (Lokoja)',
+    severity: 'high',
+    polygon: circlePolygon(7.796, 6.74, 20),
+  },
+  {
+    id: 'makurdi-floodplain',
+    name: 'Makurdi floodplain',
+    severity: 'medium',
+    polygon: circlePolygon(7.73, 8.53, 16),
+  },
+  {
+    id: 'maiduguri-plains',
+    name: 'Maiduguri plains',
+    severity: 'high',
+    polygon: circlePolygon(11.833, 13.15, 22),
+  },
+  {
+    id: 'kano-river',
+    name: 'Kano river corridor',
+    severity: 'medium',
+    polygon: circlePolygon(12.0, 8.52, 14),
+  },
+  {
+    id: 'jalingo-plains',
+    name: 'Jalingo plains',
+    severity: 'medium',
+    polygon: circlePolygon(8.89, 11.36, 15),
+  },
+  {
+    id: 'ibadan-ogunpa',
+    name: 'Ibadan Ogunpa basin',
+    severity: 'medium',
+    polygon: circlePolygon(7.3775, 3.947, 12),
+  },
+  {
+    id: 'jos-erosion',
+    name: 'Jos erosion gullies',
+    severity: 'high',
+    polygon: circlePolygon(9.89, 8.89, 12),
+  },
+  {
+    id: 'abuja-plains',
+    name: 'Abuja surrounding plains',
+    severity: 'low',
+    polygon: circlePolygon(9.0579, 7.4951, 14),
+  },
+  {
+    id: 'enkweresi-lowland',
+    name: 'Aboh/Nsukka–Enugu lowlands',
+    severity: 'low',
+    polygon: circlePolygon(6.85, 7.35, 10),
+  },
+];
+
+export const ALL_HAZARDS = [...LAGOS_HAZARDS, ...NATIONWIDE_HAZARDS];
+
 export const HAZARD_COLORS = {
   high: '#dc2626',
   medium: '#f59e0b',
@@ -90,7 +198,7 @@ export const HAZARD_COLORS = {
 export function hazardFeatureCollection() {
   return {
     type: 'FeatureCollection',
-    features: LAGOS_HAZARDS.map((hazard) => ({
+    features: ALL_HAZARDS.map((hazard) => ({
       type: 'Feature',
       properties: {
         id: hazard.id,

@@ -167,4 +167,5 @@ export const ig = {
   'community.transferConfirm': 'Tinye onye njikwa obodo a na {name}? Ị ga-ahụla onye njikwa obodo.',
   'community.transferred': 'E tinyere {name} onye njikwa obodo.',
   'community.findAccount': 'Chọọ akaụntụ',
+  'map.hazardsNote': 'Mpaghara atụnyere ya — abụghị ngosi official.',
 };

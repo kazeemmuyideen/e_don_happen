@@ -167,4 +167,5 @@ export const yo = {
   'community.transferConfirm': 'Fifọ ìṣàkóso àwùjọ yìí sí {name}? O yóò dá sí ìṣàkóso àwùjọ mọ́.',
   'community.transferred': 'A ti fọwọ́ sí ìṣàkóso àwùjọ sí {name}.',
   'community.findAccount': 'Wa àkàọ̀ntì',
+  'map.hazardsNote': 'Àwọn agbègbè àfiyesí — kì í ṣe àwọn ìkìlọ̀ tó tọ́.',
 };

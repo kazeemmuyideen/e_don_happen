@@ -4,7 +4,7 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { api } from '../lib/api.js';
 import { AREAS, areaQuery } from '../data/areas.js';
-import { LAGOS_HAZARDS, HAZARD_COLORS } from '../data/hazards.js';
+import { ALL_HAZARDS, HAZARD_COLORS } from '../data/hazards.js';
 
 const STATE_COLORS = {
   verified: '#15803d',
@@ -264,7 +264,7 @@ export default function LiveMapPanel({
     if (!layer) return;
     layer.clearLayers();
     if (!showHazards) return;
-    for (const hazard of LAGOS_HAZARDS) {
+    for (const hazard of ALL_HAZARDS) {
       const color = HAZARD_COLORS[hazard.severity] || HAZARD_COLORS.medium;
       const polygon = L.polygon(
         hazard.polygon.map(([lat, lng]) => [lat, lng]),
@@ -348,14 +348,19 @@ export default function LiveMapPanel({
               </span>
             ))}
             {showHazards && (
-              <span className="inline-flex items-center gap-1.5">
-                <span
-                  aria-hidden="true"
-                  className="inline-block size-2.5 rounded-sm"
-                  style={{ backgroundColor: HAZARD_COLORS.high }}
-                />
-                Flood-prone area
-              </span>
+              <>
+                <span className="inline-flex items-center gap-1.5">
+                  <span
+                    aria-hidden="true"
+                    className="inline-block size-2.5 rounded-sm"
+                    style={{ backgroundColor: HAZARD_COLORS.high }}
+                  />
+                  Flood-prone area
+                </span>
+                <span className="text-[10px] font-semibold text-ink-soft">
+                  {t('map.hazardsNote')}
+                </span>
+              </>
             )}
           </div>
           {focus && (
