@@ -142,4 +142,7 @@ export const en = {
   'composer.evidenceUploaded': '{count} photo(s) attached to your report.',
   'composer.evidencePartial': '{uploaded} photo(s) attached, {failed} failed. Open the report to retry.',
   'composer.evidenceNoneAttached': 'Your report was published, but photos could not be attached. Open the report to add them.',
+  'ward.title': 'Ward',
+  'ward.optional': '(optional)',
+  'ward.none': 'No ward selected',
 };

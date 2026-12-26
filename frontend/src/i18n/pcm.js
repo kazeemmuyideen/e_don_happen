@@ -143,4 +143,7 @@ export const pcm = {
   'composer.evidenceUploaded': 'We don attach {count} photo to your report.',
   'composer.evidencePartial': '{uploaded} photo attach, {failed} fail. Open the report try again.',
   'composer.evidenceNoneAttached': 'Your report don publish, but we no fit attach photo. Open the report add am.',
+  'ward.title': 'Ward',
+  'ward.optional': '(optional)',
+  'ward.none': 'No ward selected',
 };

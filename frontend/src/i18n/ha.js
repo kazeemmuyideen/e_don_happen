@@ -143,4 +143,7 @@ export const ha = {
   'composer.evidenceUploaded': 'An haɗa hotuna {count} da rahotanka.',
   'composer.evidencePartial': 'An haɗa hotuna {uploaded}, {failed} ya gaza. Buɗe rahoto don ƙari.',
   'composer.evidenceNoneAttached': 'An buga rahotanka amma ba a haɗa hotuna ba. Buɗe rahoto don ƙara su.',
+  'ward.title': 'Ward',
+  'ward.optional': '(na son barin)',
+  'ward.none': 'Ba a zaɓi ward ba',
 };

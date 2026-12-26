@@ -143,4 +143,7 @@ export const ig = {
   'composer.evidenceUploaded': 'E jikọrịta mgbasa ozi {count} na mgbanwe gị.',
   'composer.evidencePartial': 'E jikọrịta {uploaded}, {failed} dara. Meghee mgbanwe iji tinye ọzọ.',
   'composer.evidenceNoneAttached': 'A tinyere mgbanwe gị mana ekweghị ike ijikọrịta mgbasa ozi. Meghee mgbanwe iji tinye ha.',
+  'ward.title': 'Ward',
+  'ward.optional': '(nhọrọ)',
+  'ward.none': 'Aghọtaghị ward ọ bụla',
 };

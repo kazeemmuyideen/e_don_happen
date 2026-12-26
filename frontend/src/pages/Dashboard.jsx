@@ -10,6 +10,7 @@ import AdminUsersPanel from '../components/AdminUsersPanel.jsx';
 import ConnectionStatus from '../components/ConnectionStatus.jsx';
 import ReportDetailPanel from '../components/ReportDetailPanel.jsx';
 import ComposerEvidence, { uploadStagedFiles } from '../components/ComposerEvidence.jsx';
+import WardPicker from '../components/WardPicker.jsx';
 import SavedPlaces from '../components/SavedPlaces.jsx';
 import AccountDataPanel from '../components/AccountDataPanel.jsx';
 import MyReportsPanel from '../components/MyReportsPanel.jsx';
@@ -164,6 +165,7 @@ export default function Dashboard() {
     anonymous: false,
   });
   const [stagedFiles, setStagedFiles] = useState([]);
+  const [wardId, setWardId] = useState('');
   const [queueFilters, setQueueFilters] = useState({
     category: '',
     status: '',
@@ -792,6 +794,7 @@ export default function Dashboard() {
             legacyArea ||
             'Lagos',
           radius: 1000,
+          ...(wardId && primaryNational ? { wardId } : {}),
           ...(hasResolvedPoint(reportPostcode)
             ? {}
             : primaryNational
@@ -819,6 +822,7 @@ export default function Dashboard() {
         const report = await api('/reports', { method: 'POST', body });
         setForm(reset);
         setReportPostcode(null);
+        setWardId('');
         let notice = 'Report saved. It starts as unverified until review.';
         if (staged.length) {
           const result = await uploadStagedFiles(report.id, staged);
@@ -848,6 +852,7 @@ export default function Dashboard() {
         if (!isOfflineError(err)) throw err;
         await enqueueDraft({ path: '/reports', method: 'POST', body });
         setForm(reset);
+        setWardId('');
         const hadStaged = staged.length > 0;
         setStagedFiles([]);
         await loadDrafts();
@@ -1622,6 +1627,11 @@ export default function Dashboard() {
                   postcode={reportPostcode}
                   onPostcodeChange={setReportPostcode}
                   postcodeLabel="Make this report more precise"
+                />
+                <WardPicker
+                  lgaId={nationalAreas[0]?.lgaId || ''}
+                  value={wardId}
+                  onChange={setWardId}
                 />
                 <CategoryPicker
                   value={form.category}

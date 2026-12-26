@@ -143,4 +143,7 @@ export const yo = {
   'composer.evidenceUploaded': 'A so awọ {count} padà sí ìpolówó rẹ.',
   'composer.evidencePartial': 'A so awọ {uploaded} padà, {failed} kùṣẹ́. Rí ìpoló náà láti tún wọ́n sì.',
   'composer.evidenceNoneAttached': 'A ti fọwọ́ sílẹ̀ ìpolówó rẹ, ṣùgbọ́n kò lè so awọ padà. Rí ìpoló náà láti fi wọ́n kun.',
+  'ward.title': 'Ward',
+  'ward.optional': '(aṣayan)',
+  'ward.none': 'Kò sí ward tí a yan',
 };
