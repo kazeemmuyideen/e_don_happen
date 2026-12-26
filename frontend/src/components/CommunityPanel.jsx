@@ -273,6 +273,20 @@ export default function CommunityPanel({ area, location, profile, onProfileChang
     }, `${candidate.displayName} can now receive SOS alerts for ${detail.name}.`);
   }
 
+  async function updateResponderStatus(userId, status) {
+    await run(
+      `status:${userId}`,
+      async () => {
+        const updated = await api(
+          `/communities/${detail.id}/responders/${userId}`,
+          { method: 'PUT', body: { status } },
+        );
+        setDetail(updated);
+      },
+      'Responder status updated.',
+    );
+  }
+
   async function removeResponder(userId) {
     await run(`remove:${userId}`, async () => {
       await api(`/communities/${detail.id}/responders/${userId}`, {
@@ -472,20 +486,38 @@ export default function CommunityPanel({ area, location, profile, onProfileChang
                       return (
                         <li
                           key={responder.userId}
-                          className="flex items-center justify-between rounded-xl border border-ink/10 px-3 py-2 text-sm"
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-ink/10 px-3 py-2 text-sm"
                         >
                           <span>
-                            {responder.displayName || responder.userId} |{' '}
-                            {responder.status}
+                            {responder.displayName || responder.userId}
+                            {!isAdmin && ` | ${responder.status}`}
                           </span>
                           {isAdmin && (
-                            <button
-                              className="text-xs font-bold text-red-700 underline disabled:cursor-not-allowed disabled:no-underline disabled:text-ink-soft"
-                              disabled={Boolean(pending[removeKey])}
-                              onClick={() => removeResponder(responder.userId)}
-                            >
-                              {pending[removeKey] ? 'Removing…' : 'Remove'}
-                            </button>
+                            <span className="flex items-center gap-2">
+                              <select
+                                className="rounded-lg border border-ink/15 bg-white px-2 py-1 text-xs outline-none focus:ring-2 focus:ring-primary"
+                                aria-label={`Duty status for ${responder.displayName || responder.userId}`}
+                                value={responder.status || 'active'}
+                                disabled={Boolean(pending[`status:${responder.userId}`])}
+                                onChange={(event) =>
+                                  updateResponderStatus(
+                                    responder.userId,
+                                    event.target.value,
+                                  )
+                                }
+                              >
+                                <option value="active">active</option>
+                                <option value="inactive">inactive</option>
+                                <option value="suspended">suspended</option>
+                              </select>
+                              <button
+                                className="text-xs font-bold text-red-700 underline disabled:cursor-not-allowed disabled:no-underline disabled:text-ink-soft"
+                                disabled={Boolean(pending[removeKey])}
+                                onClick={() => removeResponder(responder.userId)}
+                              >
+                                {pending[removeKey] ? 'Removing…' : 'Remove'}
+                              </button>
+                            </span>
                           )}
                         </li>
                       );

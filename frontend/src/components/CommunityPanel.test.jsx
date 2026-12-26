@@ -31,6 +31,16 @@ function route(path, options = {}) {
       phone: '+2348012345678',
       role: 'community_admin',
     });
+  if (
+    options.method === 'PUT' &&
+    path === '/communities/comm-1/responders/user-resp'
+  )
+    return Promise.resolve({
+      ...community,
+      responders: [
+        { userId: 'user-resp', displayName: 'Chidi', status: 'inactive' },
+      ],
+    });
   if (path === '/communities') return Promise.resolve([community]);
   if (path === '/communities/comm-1') return Promise.resolve(community);
   if (path.startsWith('/billing/')) return Promise.resolve([]);
@@ -104,5 +114,32 @@ describe('CommunityPanel settings and transfer', () => {
     );
     expect(confirm).toHaveBeenCalled();
     vi.unstubAllGlobals();
+  });
+
+  it('updates a responder duty status through PUT', async () => {
+    const user = userEvent.setup();
+    api.mockImplementation((path, options = {}) => {
+      if (options.method === 'PUT' && path.includes('/responders/'))
+        return route(path, options);
+      if (path === '/communities/comm-1')
+        return Promise.resolve({
+          ...community,
+          responders: [
+            { userId: 'user-resp', displayName: 'Chidi', status: 'active' },
+          ],
+        });
+      return route(path, options);
+    });
+    renderPanel();
+
+    const select = await screen.findByLabelText('Duty status for Chidi');
+    await user.selectOptions(select, 'inactive');
+
+    await waitFor(() =>
+      expect(api).toHaveBeenCalledWith(
+        '/communities/comm-1/responders/user-resp',
+        { method: 'PUT', body: { status: 'inactive' } },
+      ),
+    );
   });
 });
