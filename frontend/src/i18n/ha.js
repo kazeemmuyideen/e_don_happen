@@ -158,4 +158,13 @@ export const ha = {
   'deliveries.pending': 'Jira',
   'deliveries.markAck': 'Karanta',
   'deliveries.acknowledged': 'An lura da canja.',
+  'community.settingsTitle': 'Saitunan al\'umma',
+  'community.saveSettings': 'Ajiye saituna',
+  'community.settingsSaved': 'An ajiye saitunan al\'umma.',
+  'community.transferTitle': 'Canja shugaban al\'umma',
+  'community.transferHint': 'Nemi asusu ta waya, sanya shugaban al\'umma. Za ka ci aiki na tabbatarwa idan yadda ka ke ba da damar.',
+  'community.transferAction': 'Canja shugaba',
+  'community.transferConfirm': 'Canja shugaban wannan al\'umma ga {name}? Za ka rasa shugabantar al\'umma.',
+  'community.transferred': 'An canja shugabantar al\'umma ga {name}.',
+  'community.findAccount': 'Nemi asusu',
 };

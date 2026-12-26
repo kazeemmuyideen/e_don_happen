@@ -158,4 +158,13 @@ export const yo = {
   'deliveries.pending': 'Dúró',
   'deliveries.markAck': 'Tí kà',
   'deliveries.acknowledged': 'A ti fọwọ́ sí ìfiránṣẹ̀.',
+  'community.settingsTitle': 'Àwọn àṣà àwùjọ',
+  'community.saveSettings': 'Fipamọ àwọn àṣà',
+  'community.settingsSaved': 'A ti fipamọ àwọn àṣà àwùjọ.',
+  'community.transferTitle': 'Fifọ ìṣàkóso',
+  'community.transferHint': 'Wa àkàọ̀ntì pẹ̀lú nọ́mbà fóònù, kí o sì fún un ní ìṣàkóso. O máa rí iṣẹ́ ìdánimọ̀ bí ìtumọ̀ rẹ bá fi ìyẹn ṣe.',
+  'community.transferAction': 'Fifọ ìṣàkóso',
+  'community.transferConfirm': 'Fifọ ìṣàkóso àwùjọ yìí sí {name}? O yóò dá sí ìṣàkóso àwùjọ mọ́.',
+  'community.transferred': 'A ti fọwọ́ sí ìṣàkóso àwùjọ sí {name}.',
+  'community.findAccount': 'Wa àkàọ̀ntì',
 };

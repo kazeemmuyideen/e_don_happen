@@ -158,4 +158,13 @@ export const pcm = {
   'deliveries.pending': 'Pending',
   'deliveries.markAck': 'Mark read',
   'deliveries.acknowledged': 'Delivery don mark acknowledged.',
+  'community.settingsTitle': 'Community settings',
+  'community.saveSettings': 'Save settings',
+  'community.settingsSaved': 'Community settings don save.',
+  'community.transferTitle': 'Transfer admin',
+  'community.transferHint': 'Find account with phone number, then hand over admin. You go lose community admin unless your role still hold am.',
+  'community.transferAction': 'Transfer admin',
+  'community.transferConfirm': 'Transfer community admin give {name}? You no go be community admin again.',
+  'community.transferred': 'Community admin don transfer give {name}.',
+  'community.findAccount': 'Find account',
 };

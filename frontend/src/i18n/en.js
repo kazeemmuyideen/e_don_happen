@@ -157,4 +157,13 @@ export const en = {
   'deliveries.pending': 'Pending',
   'deliveries.markAck': 'Mark read',
   'deliveries.acknowledged': 'Delivery marked acknowledged.',
+  'community.settingsTitle': 'Community settings',
+  'community.saveSettings': 'Save settings',
+  'community.settingsSaved': 'Community settings saved.',
+  'community.transferTitle': 'Transfer admin',
+  'community.transferHint': 'Look up an account by phone, then hand over admin. You keep moderator rights only if your role allows it.',
+  'community.transferAction': 'Transfer admin',
+  'community.transferConfirm': 'Transfer admin of this community to {name}? You will no longer be the community admin.',
+  'community.transferred': 'Community admin transferred to {name}.',
+  'community.findAccount': 'Find account',
 };

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useT } from '../i18n/index.jsx';
 import { api } from '../lib/api.js';
 
 const field =
@@ -48,7 +49,11 @@ function squareAround(point) {
 }
 
 export default function CommunityPanel({ area, location, profile, onProfileChanged }) {
+  const t = useT();
   const [communities, setCommunities] = useState([]);
+  const [settings, setSettings] = useState({ name: '', status: 'active', plan: '' });
+  const [transferPhone, setTransferPhone] = useState('');
+  const [transferCandidate, setTransferCandidate] = useState(null);
   const [detail, setDetail] = useState(null);
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
@@ -77,6 +82,15 @@ export default function CommunityPanel({ area, location, profile, onProfileChang
   const isAdmin =
     detail &&
     (detail.adminId === profile?.id || ADMIN_ROLES.includes(profile?.role));
+
+  useEffect(() => {
+    if (!detail) return;
+    setSettings({
+      name: detail.name || '',
+      status: detail.status || 'active',
+      plan: detail.plan || '',
+    });
+  }, [detail]);
 
   const loadDetail = useCallback(async (id) => {
     const [community, plans] = await Promise.all([
@@ -175,6 +189,68 @@ export default function CommunityPanel({ area, location, profile, onProfileChang
       );
       setCandidate(found);
     });
+  }
+
+  async function saveSettings(event) {
+    event.preventDefault();
+    await run(
+      'settings',
+      async () => {
+        const body = {
+          name: settings.name.trim(),
+          status: settings.status,
+          plan: settings.plan.trim() || undefined,
+        };
+        if (!body.plan) delete body.plan;
+        const updated = await api(`/communities/${detail.id}`, {
+          method: 'PUT',
+          body,
+        });
+        setDetail(updated);
+        return updated;
+      },
+      t('community.settingsSaved'),
+    );
+  }
+
+  async function lookupTransfer(event) {
+    event.preventDefault();
+    const normalized = normalizePhone(transferPhone);
+    if (!normalized) {
+      setError('Enter a phone number to find an account.');
+      return;
+    }
+    await run('transferLookup', async () => {
+      const found = await api(
+        `/communities/${detail.id}/users/lookup?phone=${encodeURIComponent(normalized)}`,
+      );
+      setTransferCandidate(found);
+    });
+  }
+
+  async function transferAdmin() {
+    if (!transferCandidate) return;
+    const confirmMessage = t('community.transferConfirm', {
+      name: transferCandidate.displayName || transferCandidate.phone,
+    });
+    if (!window.confirm(confirmMessage)) return;
+    await run(
+      'transfer',
+      async () => {
+        const updated = await api(`/communities/${detail.id}/admin`, {
+          method: 'PUT',
+          body: { userId: transferCandidate.id },
+        });
+        setDetail(updated);
+        setTransferCandidate(null);
+        setTransferPhone('');
+        onProfileChanged?.();
+        return updated;
+      },
+      t('community.transferred', {
+        name: transferCandidate.displayName || transferCandidate.phone,
+      }),
+    );
   }
 
   async function addResponder() {
@@ -422,6 +498,109 @@ export default function CommunityPanel({ area, location, profile, onProfileChang
                   )}
                 </ul>
               </div>
+
+              {isAdmin && (
+                <div className={`${panel} space-y-4`}>
+                  <h2 className="text-xl font-bold">
+                    {t('community.settingsTitle')}
+                  </h2>
+                  <form onSubmit={saveSettings} className="space-y-3">
+                    <label className="block text-sm font-bold">
+                      Name
+                      <input
+                        className={`${field} mt-1`}
+                        required
+                        maxLength={100}
+                        value={settings.name}
+                        onChange={(e) =>
+                          setSettings({ ...settings, name: e.target.value })
+                        }
+                      />
+                    </label>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <label className="block text-sm font-bold">
+                        Status
+                        <select
+                          className={`${field} mt-1`}
+                          value={settings.status}
+                          onChange={(e) =>
+                            setSettings({ ...settings, status: e.target.value })
+                          }
+                        >
+                          <option value="active">active</option>
+                          <option value="suspended">suspended</option>
+                          <option value="archived">archived</option>
+                        </select>
+                      </label>
+                      <label className="block text-sm font-bold">
+                        Plan
+                        <input
+                          className={`${field} mt-1`}
+                          maxLength={50}
+                          value={settings.plan}
+                          onChange={(e) =>
+                            setSettings({ ...settings, plan: e.target.value })
+                          }
+                          placeholder="standard"
+                        />
+                      </label>
+                    </div>
+                    <button
+                      type="submit"
+                      className="btn-primary text-sm"
+                      disabled={Boolean(pending.settings)}
+                    >
+                      {pending.settings ? '…' : t('community.saveSettings')}
+                    </button>
+                  </form>
+
+                  <div className="border-t border-ink/10 pt-4">
+                    <h3 className="font-bold">{t('community.transferTitle')}</h3>
+                    <p className="mt-1 text-xs text-ink-soft">
+                      {t('community.transferHint')}
+                    </p>
+                    <form onSubmit={lookupTransfer} className="mt-3 flex flex-wrap gap-2">
+                      <input
+                        className={`${field} flex-1`}
+                        required
+                        value={transferPhone}
+                        onChange={(e) => {
+                          setTransferPhone(e.target.value);
+                          setTransferCandidate(null);
+                        }}
+                        placeholder="+2348012345678"
+                        aria-label="Phone number for transfer"
+                      />
+                      <button
+                        type="submit"
+                        className="btn-outline"
+                        aria-label="Find account for transfer"
+                        disabled={Boolean(pending.transferLookup)}
+                      >
+                        {pending.transferLookup
+                          ? '…'
+                          : t('community.findAccount')}
+                      </button>
+                    </form>
+                    {transferCandidate && (
+                      <div className="mt-3 rounded-xl bg-primary-soft p-3 text-sm">
+                        <p>
+                          {transferCandidate.displayName} |{' '}
+                          {transferCandidate.phone} | {transferCandidate.role}
+                        </p>
+                        <button
+                          type="button"
+                          className="btn-primary mt-3 text-sm"
+                          disabled={Boolean(pending.transfer)}
+                          onClick={() => void transferAdmin()}
+                        >
+                          {pending.transfer ? '…' : t('community.transferAction')}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
 
               {isAdmin && (
                 <div className={`${panel} space-y-4`}>

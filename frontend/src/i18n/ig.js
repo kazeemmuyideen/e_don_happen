@@ -158,4 +158,13 @@ export const ig = {
   'deliveries.pending': 'Na-echere',
   'deliveries.markAck': 'Gụọ',
   'deliveries.acknowledged': 'E debanye nzoputa a.',
+  'community.settingsTitle': 'Mwuputa obodo',
+  'community.saveSettings': 'Chekwa mwuputa',
+  'community.settingsSaved': 'E chekwa mwuputa obodo.',
+  'community.transferTitle': 'Nyochaa onye njikwa obodo',
+  'community.transferHint': 'Chọọ akaụntụ site na ekwentị, tinye ya onye njikwa. I ga-ahụla ọrụ nkwenye ma ọ bụrụ na ihe ị na-eme kwadonrị ya.',
+  'community.transferAction': 'Tinye onye njikwa',
+  'community.transferConfirm': 'Tinye onye njikwa obodo a na {name}? Ị ga-ahụla onye njikwa obodo.',
+  'community.transferred': 'E tinyere {name} onye njikwa obodo.',
+  'community.findAccount': 'Chọọ akaụntụ',
 };
