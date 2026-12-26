@@ -12,6 +12,7 @@ import ReportDetailPanel from '../components/ReportDetailPanel.jsx';
 import ComposerEvidence, { uploadStagedFiles } from '../components/ComposerEvidence.jsx';
 import DeliveriesPanel from '../components/DeliveriesPanel.jsx';
 import ModerationHistoryPanel from '../components/ModerationHistoryPanel.jsx';
+import AuditLogPanel from '../components/AuditLogPanel.jsx';
 import WardPicker from '../components/WardPicker.jsx';
 import { QUICK_ACTIONS, confirmQuickAction } from '../lib/moderation.js';
 import SavedPlaces from '../components/SavedPlaces.jsx';
@@ -1760,6 +1761,7 @@ export default function Dashboard() {
                 <AnalyticsPanel role={profile?.role} />
                 <OpsPanel />
                 <ModerationHistoryPanel moderatorId={profile?.id} />
+                {superAdmin && <AuditLogPanel />}
                 {superAdmin && <DeliveriesPanel />}
               </>
             )}
