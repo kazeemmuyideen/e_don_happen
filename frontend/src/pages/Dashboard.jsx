@@ -11,6 +11,7 @@ import ConnectionStatus from '../components/ConnectionStatus.jsx';
 import ReportDetailPanel from '../components/ReportDetailPanel.jsx';
 import ComposerEvidence, { uploadStagedFiles } from '../components/ComposerEvidence.jsx';
 import WardPicker from '../components/WardPicker.jsx';
+import { QUICK_ACTIONS, confirmQuickAction } from '../lib/moderation.js';
 import SavedPlaces from '../components/SavedPlaces.jsx';
 import AccountDataPanel from '../components/AccountDataPanel.jsx';
 import MyReportsPanel from '../components/MyReportsPanel.jsx';
@@ -920,6 +921,19 @@ export default function Dashboard() {
     }, `Report marked ${newState.replaceAll('_', ' ')}. An audit record was saved.`);
   }
 
+  async function quickModerate(item, kind) {
+    const config = QUICK_ACTIONS[kind];
+    if (!config || !confirmQuickAction(kind, config.reason)) return;
+    await act(async () => {
+      await api(config.endpoint(item.id), {
+        method: 'POST',
+        body: { reason: config.reason },
+      });
+      setQueue((current) => current.filter((row) => row.id !== item.id));
+      setMergeSelection((current) => current.filter((id) => id !== item.id));
+    }, config.success);
+  }
+
   function toggleMergeSelection(id) {
     setMergeSelection((current) =>
       current.includes(id)
@@ -1104,9 +1118,33 @@ export default function Dashboard() {
         <p className="mt-3 text-xs text-ink-soft">
           {STATUS_HELP[item.currentState] || 'Awaiting review.'}
         </p>
-        <div className="mt-4 border-t border-ink/10 pt-4">
+        <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-ink/10 pt-4">
           <button className="btn-outline" onClick={() => openReport(item.id)}>
             Open report and review
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            className="rounded-full border border-green-300 bg-green-50 px-3 py-2 text-xs font-bold text-green-800 disabled:opacity-40"
+            onClick={() => void quickModerate(item, 'approve')}
+          >
+            {t('mod.approve')}
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            className="rounded-full border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900 disabled:opacity-40"
+            onClick={() => void quickModerate(item, 'flag')}
+          >
+            {t('mod.flag')}
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            className="rounded-full border border-red-300 bg-red-50 px-3 py-2 text-xs font-bold text-red-800 disabled:opacity-40"
+            onClick={() => void quickModerate(item, 'reject')}
+          >
+            {t('mod.reject')}
           </button>
         </div>
       </article>

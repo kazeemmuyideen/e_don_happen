@@ -1,4 +1,10 @@
 export const REASON_TEMPLATES = {
+  under_review: [
+    {
+      label: 'Needs a second look',
+      text: 'Flagged during queue review. The report needs a second look before it is shown as corroborated or verified.',
+    },
+  ],
   verified: [
     {
       label: 'Firsthand confirmation',

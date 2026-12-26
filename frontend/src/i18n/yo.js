@@ -146,4 +146,7 @@ export const yo = {
   'ward.title': 'Ward',
   'ward.optional': '(aṣayan)',
   'ward.none': 'Kò sí ward tí a yan',
+  'mod.approve': 'Ìṣedabobo',
+  'mod.flag': 'Fami',
+  'mod.reject': 'Kọ̀',
 };

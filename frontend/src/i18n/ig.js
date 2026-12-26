@@ -146,4 +146,7 @@ export const ig = {
   'ward.title': 'Ward',
   'ward.optional': '(nhọrọ)',
   'ward.none': 'Aghọtaghị ward ọ bụla',
+  'mod.approve': 'Kwenye',
+  'mod.flag': 'Aba',
+  'mod.reject': 'Ajụ',
 };

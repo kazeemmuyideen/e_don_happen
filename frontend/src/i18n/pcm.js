@@ -146,4 +146,7 @@ export const pcm = {
   'ward.title': 'Ward',
   'ward.optional': '(optional)',
   'ward.none': 'No ward selected',
+  'mod.approve': 'Approve',
+  'mod.flag': 'Flag',
+  'mod.reject': 'Reject',
 };

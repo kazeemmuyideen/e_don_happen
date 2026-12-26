@@ -146,4 +146,7 @@ export const ha = {
   'ward.title': 'Ward',
   'ward.optional': '(na son barin)',
   'ward.none': 'Ba a zaɓi ward ba',
+  'mod.approve': 'Amince',
+  'mod.flag': 'Alama',
+  'mod.reject': 'Ki',
 };
