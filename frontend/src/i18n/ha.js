@@ -149,4 +149,13 @@ export const ha = {
   'mod.approve': 'Amince',
   'mod.flag': 'Alama',
   'mod.reject': 'Ki',
+  'deliveries.title': 'Canja warin bildi',
+  'deliveries.subtitle': 'Gabatarwa na mai gudanarwa kan canja da ke jira, da suka kuma da suka gaza.',
+  'deliveries.retry': 'Sake ƙara wadanda suka gaza',
+  'deliveries.retried': 'An shigar canja {count} don sake gwaji.',
+  'deliveries.empty': 'Ba a gano canja da ya dace da waɗannan zaɓuɓa ba.',
+  'deliveries.refresh': 'Sabuntawa',
+  'deliveries.pending': 'Jira',
+  'deliveries.markAck': 'Karanta',
+  'deliveries.acknowledged': 'An lura da canja.',
 };

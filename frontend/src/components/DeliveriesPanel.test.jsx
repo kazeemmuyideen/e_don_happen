@@ -1,0 +1,99 @@
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import DeliveriesPanel from './DeliveriesPanel.jsx';
+import { I18nProvider } from '../i18n/index.jsx';
+import { api } from '../lib/api.js';
+
+vi.mock('../lib/api.js', () => ({
+  api: vi.fn(),
+  session: () => null,
+}));
+
+const pageOne = {
+  data: [
+    {
+      id: '11111111-2222-3333-4444-555555555555',
+      deliveryState: 'failed',
+      channel: 'push',
+      provider: 'web-push',
+      attempt: 3,
+      payload: { title: 'Flood alert' },
+      createdAt: '2026-01-01T10:00:00.000Z',
+    },
+  ],
+  total: 1,
+};
+
+function renderPanel() {
+  return render(
+    <I18nProvider>
+      <DeliveriesPanel />
+    </I18nProvider>,
+  );
+}
+
+describe('DeliveriesPanel', () => {
+  beforeEach(() => {
+    api.mockReset();
+  });
+
+  it('loads deliveries and stats together', async () => {
+    api.mockImplementation((path) => {
+      if (path.startsWith('/notifications/deliveries?'))
+        return Promise.resolve(pageOne);
+      if (path === '/notifications/stats')
+        return Promise.resolve({ failed: 1, queued: 4 });
+      return Promise.reject(new Error(`unexpected ${path}`));
+    });
+    renderPanel();
+
+    expect(await screen.findByText('Flood alert')).toBeInTheDocument();
+    expect(screen.getAllByText('failed').length).toBeGreaterThan(0);
+    await waitFor(() => expect(screen.getByText('4')).toBeInTheDocument());
+    expect(api).toHaveBeenCalledWith(
+      expect.stringContaining('/notifications/deliveries?'),
+    );
+  });
+
+  it('retries failed deliveries', async () => {
+    const user = userEvent.setup();
+    api.mockImplementation((path, options) => {
+      if (options?.method === 'POST')
+        return Promise.resolve({ retried: 2 });
+      if (path.startsWith('/notifications/deliveries?'))
+        return Promise.resolve(pageOne);
+      return Promise.resolve({});
+    });
+    renderPanel();
+
+    await user.click(await screen.findByRole('button', { name: 'Retry failed' }));
+    expect(
+      await screen.findByText('2 delivery(ies) queued for retry.'),
+    ).toBeInTheDocument();
+    expect(api).toHaveBeenCalledWith(
+      '/notifications/deliveries/retry?maxAttempts=3',
+      expect.objectContaining({ method: 'POST' }),
+    );
+  });
+
+  it('marks a delivery acknowledged', async () => {
+    const user = userEvent.setup();
+    api.mockImplementation((path, options) => {
+      if (options?.method === 'PUT')
+        return Promise.resolve({ deliveryState: 'acknowledged' });
+      if (path.startsWith('/notifications/deliveries?'))
+        return Promise.resolve(pageOne);
+      return Promise.resolve({});
+    });
+    renderPanel();
+
+    await user.click(await screen.findByRole('button', { name: 'Mark read' }));
+    expect(
+      await screen.findByText('Delivery marked acknowledged.'),
+    ).toBeInTheDocument();
+    expect(api).toHaveBeenCalledWith(
+      '/notifications/deliveries/11111111-2222-3333-4444-555555555555/acknowledged',
+      expect.objectContaining({ method: 'PUT' }),
+    );
+  });
+});

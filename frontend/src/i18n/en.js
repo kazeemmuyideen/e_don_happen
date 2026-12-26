@@ -148,4 +148,13 @@ export const en = {
   'mod.approve': 'Approve',
   'mod.flag': 'Flag',
   'mod.reject': 'Reject',
+  'deliveries.title': 'Notification deliveries',
+  'deliveries.subtitle': 'Operator view of queued, sent and failed deliveries across channels.',
+  'deliveries.retry': 'Retry failed',
+  'deliveries.retried': '{count} delivery(ies) queued for retry.',
+  'deliveries.empty': 'No deliveries match these filters.',
+  'deliveries.refresh': 'Refresh',
+  'deliveries.pending': 'Pending',
+  'deliveries.markAck': 'Mark read',
+  'deliveries.acknowledged': 'Delivery marked acknowledged.',
 };

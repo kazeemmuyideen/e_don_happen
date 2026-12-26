@@ -149,4 +149,13 @@ export const yo = {
   'mod.approve': 'Ìṣedabobo',
   'mod.flag': 'Fami',
   'mod.reject': 'Kọ̀',
+  'deliveries.title': 'Ìfiránṣẹ̀ ìkéde',
+  'deliveries.subtitle': 'Àwòrán olùṣàkóso fún àwọn ìfiránṣẹ̀ tó ń dúró, tí a rán àti tí kùṣẹ́.',
+  'deliveries.retry': 'Tún àwọn tí kùṣẹ́ rán',
+  'deliveries.retried': 'A ti fipamọ ìfiránṣẹ̀ {count} fún ìtúnṣe.',
+  'deliveries.empty': 'Kò sí ìfiránṣẹ̀ tó bá àwọn àlàyé yìí mu.',
+  'deliveries.refresh': 'Tún ṣe',
+  'deliveries.pending': 'Dúró',
+  'deliveries.markAck': 'Tí kà',
+  'deliveries.acknowledged': 'A ti fọwọ́ sí ìfiránṣẹ̀.',
 };

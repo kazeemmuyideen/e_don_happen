@@ -149,4 +149,13 @@ export const pcm = {
   'mod.approve': 'Approve',
   'mod.flag': 'Flag',
   'mod.reject': 'Reject',
+  'deliveries.title': 'Notification deliveries',
+  'deliveries.subtitle': 'Operator view of queued, sent and failed deliveries across channels.',
+  'deliveries.retry': 'Retry failed',
+  'deliveries.retried': '{count} delivery(ies) don queue for retry.',
+  'deliveries.empty': 'No delivery match these filters.',
+  'deliveries.refresh': 'Refresh',
+  'deliveries.pending': 'Pending',
+  'deliveries.markAck': 'Mark read',
+  'deliveries.acknowledged': 'Delivery don mark acknowledged.',
 };

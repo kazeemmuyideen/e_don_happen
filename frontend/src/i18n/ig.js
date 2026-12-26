@@ -149,4 +149,13 @@ export const ig = {
   'mod.approve': 'Kwenye',
   'mod.flag': 'Aba',
   'mod.reject': 'Ajụ',
+  'deliveries.title': 'Nzoputa ozi',
+  'deliveries.subtitle': 'Lee nzoputa ndị na-echere, ezigoro, dara ohere na ihe na-eme na ọtụtụ ụzọ.',
+  'deliveries.retry': 'Ruo amaghị ọzọ',
+  'deliveries.retried': 'E tinyere nzoputa {count} ka ọwaghị ọzọ.',
+  'deliveries.empty': 'Enweghị nzoputa kwesịrị ndị nhọrọ a.',
+  'deliveries.refresh': 'Melite',
+  'deliveries.pending': 'Na-echere',
+  'deliveries.markAck': 'Gụọ',
+  'deliveries.acknowledged': 'E debanye nzoputa a.',
 };

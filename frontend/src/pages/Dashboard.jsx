@@ -10,6 +10,7 @@ import AdminUsersPanel from '../components/AdminUsersPanel.jsx';
 import ConnectionStatus from '../components/ConnectionStatus.jsx';
 import ReportDetailPanel from '../components/ReportDetailPanel.jsx';
 import ComposerEvidence, { uploadStagedFiles } from '../components/ComposerEvidence.jsx';
+import DeliveriesPanel from '../components/DeliveriesPanel.jsx';
 import WardPicker from '../components/WardPicker.jsx';
 import { QUICK_ACTIONS, confirmQuickAction } from '../lib/moderation.js';
 import SavedPlaces from '../components/SavedPlaces.jsx';
@@ -1757,6 +1758,7 @@ export default function Dashboard() {
               <>
                 <AnalyticsPanel role={profile?.role} />
                 <OpsPanel />
+                {superAdmin && <DeliveriesPanel />}
               </>
             )}
             {tab === 'Admin' && superAdmin && (
