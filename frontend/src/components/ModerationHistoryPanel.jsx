@@ -35,7 +35,7 @@ function actionClasses(action) {
   return 'bg-ink/5 text-ink-soft';
 }
 
-export default function ModerationHistoryPanel({ moderatorId }) {
+export default function ModerationHistoryPanel({ moderatorId, role }) {
   const [stats, setStats] = useState(null);
   const [items, setItems] = useState([]);
   const [total, setTotal] = useState(0);
@@ -47,6 +47,12 @@ export default function ModerationHistoryPanel({ moderatorId }) {
   });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [editingId, setEditingId] = useState(null);
+  const [editReason, setEditReason] = useState('');
+  const [editAppeal, setEditAppeal] = useState('none');
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState('');
+  const [notice, setNotice] = useState('');
   const generation = useRef(0);
   const mounted = useRef(true);
 
@@ -92,6 +98,44 @@ export default function ModerationHistoryPanel({ moderatorId }) {
   function changeFilter(key, value) {
     setPage(1);
     setFilters((current) => ({ ...current, [key]: value }));
+  }
+
+  function startEdit(item) {
+    setEditingId(item.id);
+    setEditReason(item.reason || '');
+    setEditAppeal(item.appealStatus || 'none');
+    setSaveError('');
+    setNotice('');
+  }
+
+  function cancelEdit() {
+    setEditingId(null);
+    setSaveError('');
+  }
+
+  async function saveEdit(event, item) {
+    event.preventDefault();
+    setSaving(true);
+    setSaveError('');
+    setNotice('');
+    try {
+      const payload = { appealStatus: editAppeal };
+      const trimmedReason = editReason.trim();
+      if (trimmedReason && trimmedReason !== (item.reason || '')) {
+        payload.reason = trimmedReason;
+      }
+      await api(`/moderation/actions/${item.id}`, {
+        method: 'PUT',
+        body: payload,
+      });
+      setEditingId(null);
+      setNotice('Moderation action updated.');
+      await load();
+    } catch (err) {
+      setSaveError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setSaving(false);
+    }
   }
 
   const pages = Math.max(1, Math.ceil(total / 20));
@@ -192,6 +236,11 @@ export default function ModerationHistoryPanel({ moderatorId }) {
         </label>
       </div>
 
+      {notice && (
+        <p role="status" className="text-sm font-semibold text-primary-dark">
+          {notice}
+        </p>
+      )}
       {error && (
         <p role="alert" className="text-sm font-semibold text-red-700">
           {error}
@@ -233,6 +282,75 @@ export default function ModerationHistoryPanel({ moderatorId }) {
               <p className="mt-1 text-[11px] text-ink-soft">
                 by {shortId(item.actorId)}
               </p>
+              {(role === 'super_admin' || item.actorId === moderatorId) &&
+                editingId !== item.id && (
+                  <button
+                    type="button"
+                    className="mt-1.5 rounded-full border border-ink/15 px-2.5 py-1 text-[11px] font-bold"
+                    onClick={() => startEdit(item)}
+                  >
+                    Edit
+                  </button>
+                )}
+              {editingId === item.id && (
+                <form
+                  className="mt-2 space-y-2 rounded-xl bg-primary-soft/40 p-3 text-xs"
+                  onSubmit={(event) => saveEdit(event, item)}
+                >
+                  <label className="block text-xs font-bold">
+                    Reason
+                    <textarea
+                      className={`${field} mt-1`}
+                      rows={2}
+                      maxLength={1000}
+                      minLength={
+                        editReason.trim() &&
+                        editReason.trim() !== (item.reason || '')
+                          ? 10
+                          : undefined
+                      }
+                      value={editReason}
+                      onChange={(event) => setEditReason(event.target.value)}
+                    />
+                  </label>
+                  <label className="block text-xs font-bold">
+                    Update appeal status
+                    <select
+                      className={`${field} mt-1`}
+                      value={editAppeal}
+                      onChange={(event) => setEditAppeal(event.target.value)}
+                    >
+                      {APPEAL_STATUSES.map((status) => (
+                        <option key={status} value={status}>
+                          {status}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  {saveError && (
+                    <p role="alert" className="font-semibold text-red-700">
+                      {saveError}
+                    </p>
+                  )}
+                  <div className="flex gap-2">
+                    <button
+                      type="submit"
+                      className="btn-primary text-xs"
+                      disabled={saving}
+                    >
+                      {saving ? 'Saving…' : 'Save changes'}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-outline text-xs"
+                      disabled={saving}
+                      onClick={cancelEdit}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </form>
+              )}
             </li>
           ))}
         </ul>

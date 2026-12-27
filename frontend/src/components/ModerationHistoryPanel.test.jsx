@@ -48,6 +48,52 @@ describe('ModerationHistoryPanel', () => {
     expect(api).toHaveBeenCalledWith('/moderation/stats/mod-1');
   });
 
+  it('lets the owning moderator edit the reason and appeal status', async () => {
+    const user = userEvent.setup();
+    const ownAction = {
+      ...pageOne.data[0],
+      id: 'action-2',
+      actorId: 'mod-1',
+    };
+    api.mockImplementation((path, options) => {
+      if (
+        path === '/moderation/actions/action-2' &&
+        options?.method === 'PUT'
+      ) {
+        return Promise.resolve({ ...ownAction, appealStatus: 'pending' });
+      }
+      if (path.startsWith('/moderation/actions?'))
+        return Promise.resolve({ data: [ownAction], total: 1 });
+      if (path === '/moderation/stats/mod-1') return Promise.resolve({});
+      return Promise.reject(new Error(`unexpected ${path}`));
+    });
+
+    render(<ModerationHistoryPanel moderatorId="mod-1" />);
+
+    await user.click(await screen.findByRole('button', { name: 'Edit' }));
+    const reason = screen.getByLabelText('Reason');
+    await user.clear(reason);
+    await user.type(reason, 'Verified with photos on site');
+    await user.selectOptions(
+      screen.getByLabelText('Update appeal status'),
+      'pending',
+    );
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    await waitFor(() =>
+      expect(api).toHaveBeenCalledWith('/moderation/actions/action-2', {
+        method: 'PUT',
+        body: {
+          appealStatus: 'pending',
+          reason: 'Verified with photos on site',
+        },
+      }),
+    );
+    expect(
+      await screen.findByText('Moderation action updated.'),
+    ).toBeInTheDocument();
+  });
+
   it('sends action, target type and appeal status filters', async () => {
     const user = userEvent.setup();
     api.mockImplementation((path) => {

@@ -1755,7 +1755,7 @@ export default function Dashboard() {
               <>
                 <AnalyticsPanel role={profile?.role} />
                 <OpsPanel />
-                <ModerationHistoryPanel moderatorId={profile?.id} />
+                <ModerationHistoryPanel moderatorId={profile?.id} role={profile?.role} />
                 {superAdmin && <AuditLogPanel />}
                 {superAdmin && <DeliveriesPanel />}
               </>
