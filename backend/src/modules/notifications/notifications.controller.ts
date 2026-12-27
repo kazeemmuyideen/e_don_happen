@@ -12,6 +12,7 @@ import {
   Param,
   Body,
   Query,
+  Req,
   HttpCode,
   HttpStatus,
   UseGuards,
@@ -37,6 +38,7 @@ import {
   ProviderResponseDto,
   MarkDeliveryFailedDto,
 } from './dto/notification-delivery.dto.js';
+import type { Request } from 'express';
 import { NotificationDelivery } from './entities/notification-delivery.entity.js';
 
 @ApiTags('Notifications')
@@ -182,8 +184,16 @@ export class NotificationsController {
   @ApiOperation({ summary: 'Get all deliveries for a user' })
   @ApiResponse({ status: 200, type: [NotificationDelivery] })
   async getDeliveriesByRecipient(
-    @CurrentUserId() userId: string,
+    @Param('userId', ParseUUIDPipe) userId: string,
+    @CurrentUserId() currentUserId: string,
+    @Req() request: Request & { user?: { role?: UserRole } },
   ): Promise<NotificationDelivery[]> {
+    const privileged =
+      request.user?.role === UserRole.SUPER_ADMIN ||
+      request.user?.role === UserRole.MODERATOR;
+    if (userId !== currentUserId && !privileged) {
+      throw new ForbiddenException('You can only view your own deliveries');
+    }
     return this.notificationsService.getDeliveriesByRecipient(userId);
   }
 

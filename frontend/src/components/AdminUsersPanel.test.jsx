@@ -131,6 +131,40 @@ describe("AdminUsersPanel", () => {
     expect(screen.queryByText("metadata")).not.toBeInTheDocument();
   });
 
+  it("loads notification deliveries for the selected account", async () => {
+    const user = userEvent.setup();
+    mockApi();
+    const base = api.getMockImplementation();
+    api.mockImplementation((path, options) => {
+      if (path === "/notifications/deliveries/user/u1")
+        return Promise.resolve([
+          {
+            id: "del-1",
+            deliveryState: "delivered",
+            channel: "push",
+            provider: "web-push",
+            attempt: 2,
+            payload: { title: "Flood alert" },
+            createdAt: "2026-01-05T00:00:00Z",
+          },
+        ]);
+      return base(path, options);
+    });
+    render(
+      <AdminUsersPanel profile={{ id: "admin-1", role: "super_admin" }} />,
+    );
+
+    await screen.findByText("Ada Demo");
+    await user.click(screen.getByRole("button", { name: /ada demo/i }));
+    await user.click(
+      await screen.findByRole("button", { name: "Load deliveries" }),
+    );
+
+    expect(await screen.findByText("Flood alert")).toBeInTheDocument();
+    expect(screen.getByText(/web-push/)).toBeInTheDocument();
+    expect(api).toHaveBeenCalledWith("/notifications/deliveries/user/u1");
+  });
+
   it("shows restriction reason and date", async () => {
     mockApi({
       ...detail,

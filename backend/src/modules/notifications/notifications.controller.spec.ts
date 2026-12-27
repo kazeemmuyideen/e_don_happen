@@ -4,6 +4,7 @@ import { NotificationsService } from './notifications.service.js';
 import { NotificationDelivery } from './entities/notification-delivery.entity.js';
 import { DeliveryChannel, DeliveryState } from './dto/notification-delivery.dto.js';
 import { NotificationSubscriptionResponseDto } from './dto/notification-subscription-response.dto.js';
+import { UserRole } from '../identity/interfaces/identity.interface.js';
 
 describe('NotificationsController', () => {
   let controller: NotificationsController;
@@ -235,14 +236,38 @@ describe('NotificationsController', () => {
   });
 
   describe('getDeliveriesByRecipient', () => {
-    it('should return deliveries for user', async () => {
-      const mockDeliveries = [{ id: 'd1' }] as NotificationDelivery[];
-      (service.getDeliveriesByRecipient as ReturnType<typeof vi.fn>).mockResolvedValue(mockDeliveries);
+    const mockDeliveries = [{ id: 'd1' }] as NotificationDelivery[];
 
-      const result = await controller.getDeliveriesByRecipient(mockUserId);
+    beforeEach(() => {
+      (service.getDeliveriesByRecipient as ReturnType<typeof vi.fn>).mockResolvedValue(mockDeliveries);
+    });
+
+    it('should return deliveries for the requested user to a super admin', async () => {
+      const result = await controller.getDeliveriesByRecipient(
+        'user-456',
+        mockUserId,
+        { user: { role: UserRole.SUPER_ADMIN } } as any,
+      );
+
+      expect(service.getDeliveriesByRecipient).toHaveBeenCalledWith('user-456');
+      expect(result).toHaveLength(1);
+    });
+
+    it('should allow a user to view their own deliveries', async () => {
+      await controller.getDeliveriesByRecipient(mockUserId, mockUserId, {
+        user: { role: UserRole.RESIDENT },
+      } as any);
 
       expect(service.getDeliveriesByRecipient).toHaveBeenCalledWith(mockUserId);
-      expect(result).toHaveLength(1);
+    });
+
+    it('should reject a resident viewing another user', async () => {
+      await expect(
+        controller.getDeliveriesByRecipient('user-456', mockUserId, {
+          user: { role: UserRole.RESIDENT },
+        } as any),
+      ).rejects.toThrow('You can only view your own deliveries');
+      expect(service.getDeliveriesByRecipient).not.toHaveBeenCalled();
     });
   });
 

@@ -121,6 +121,81 @@ function DetailField({ label, value, mono = false }) {
   );
 }
 
+function UserDeliveries({ userId }) {
+  const [items, setItems] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const data = await api(`/notifications/deliveries/user/${userId}`);
+      setItems(Array.isArray(data) ? data : []);
+    } catch (err) {
+      setError(err);
+    } finally {
+      setLoading(false);
+    }
+  }, [userId]);
+
+  return (
+    <div>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-sm font-bold">Notification deliveries</h3>
+        <button
+          type="button"
+          className="btn-outline text-xs"
+          disabled={loading}
+          onClick={() => void load()}
+        >
+          {loading ? "Loading…" : items ? "Refresh deliveries" : "Load deliveries"}
+        </button>
+      </div>
+      {error && (
+        <div className="mt-2">
+          <ErrorNotice error={error} onRetry={() => void load()} />
+        </div>
+      )}
+      {items &&
+        (items.length ? (
+          <ul className="mt-2 space-y-2">
+            {items.slice(0, 10).map((item) => (
+              <li
+                key={item.id}
+                className="rounded-xl border border-ink/10 p-3 text-xs"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-bold capitalize">
+                    {item.deliveryState}
+                  </span>
+                  <span className="text-ink-soft">
+                    {item.channel} · {item.provider || "local"}
+                  </span>
+                </div>
+                <p className="mt-1 text-ink-soft">
+                  {item.payload?.title || item.payload?.body || "No message preview"}
+                </p>
+                <p className="mt-1 text-ink-soft">
+                  {formatTimestamp(item.createdAt)} · attempt {item.attempt ?? 1}
+                </p>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-2 text-xs text-ink-soft">
+            No notification deliveries for this account yet.
+          </p>
+        ))}
+      {items && items.length > 10 && (
+        <p className="mt-1 text-[11px] text-ink-soft">
+          Showing 10 of {items.length} deliveries.
+        </p>
+      )}
+    </div>
+  );
+}
+
 function UserDetail({
   detail,
   loading,
@@ -316,6 +391,8 @@ function UserDetail({
           </p>
         )}
       </div>
+
+      <UserDeliveries userId={detail.id} />
 
       <div>
         <h3 className="text-sm font-bold">Account history</h3>
