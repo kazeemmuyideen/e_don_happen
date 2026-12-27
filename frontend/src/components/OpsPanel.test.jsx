@@ -124,4 +124,34 @@ describe('OpsPanel', () => {
       }),
     );
   });
+
+  it('loads notification deliveries for an incident', async () => {
+    const user = userEvent.setup();
+    const base = api.getMockImplementation();
+    api.mockImplementation((path, options) => {
+      if (path === '/notifications/deliveries/incident/inc-1')
+        return Promise.resolve([
+          {
+            id: 'del-1',
+            deliveryState: 'sent',
+            channel: 'push',
+            provider: 'web-push',
+            createdAt: '2026-01-02T00:00:00Z',
+            payload: { title: 'Flood warning' },
+          },
+        ]);
+      return base(path, options);
+    });
+    render(<OpsPanel />);
+
+    await screen.findByText(/Market drain overflow/i);
+    await user.click(
+      screen.getByRole('button', { name: 'View deliveries' }),
+    );
+
+    expect(await screen.findByText('Flood warning')).toBeInTheDocument();
+    expect(api).toHaveBeenCalledWith(
+      '/notifications/deliveries/incident/inc-1',
+    );
+  });
 });

@@ -64,6 +64,8 @@ export default function OpsPanel() {
   const [incidentEdits, setIncidentEdits] = useState({});
   const [linkSelections, setLinkSelections] = useState({});
   const [appealReasons, setAppealReasons] = useState({});
+  const [incidentDeliveries, setIncidentDeliveries] = useState({});
+  const [deliveryLoadingId, setDeliveryLoadingId] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -258,6 +260,24 @@ export default function OpsPanel() {
         }),
       'Report unlinked from the incident.',
     );
+  }
+
+  async function loadIncidentDeliveries(incidentId) {
+    setDeliveryLoadingId(incidentId);
+    setError('');
+    try {
+      const data = await api(
+        `/notifications/deliveries/incident/${incidentId}`,
+      );
+      setIncidentDeliveries((current) => ({
+        ...current,
+        [incidentId]: Array.isArray(data) ? data : [],
+      }));
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setDeliveryLoadingId('');
+    }
   }
 
   function setAppealReason(actionId, value) {
@@ -581,6 +601,47 @@ export default function OpsPanel() {
                     ))}
                   </ul>
                 )}
+
+                <div>
+                  <button
+                    type="button"
+                    className="btn-outline text-xs"
+                    disabled={deliveryLoadingId === incident.id}
+                    onClick={() => void loadIncidentDeliveries(incident.id)}
+                  >
+                    {deliveryLoadingId === incident.id
+                      ? 'Loading deliveries…'
+                      : incidentDeliveries[incident.id]
+                        ? 'Refresh deliveries'
+                        : 'View deliveries'}
+                  </button>
+                  {incidentDeliveries[incident.id] &&
+                    (incidentDeliveries[incident.id].length ? (
+                      <ul className="mt-2 space-y-1 text-xs">
+                        {incidentDeliveries[incident.id].map((delivery) => (
+                          <li
+                            key={delivery.id}
+                            className="rounded-lg bg-primary-soft/40 px-2 py-1"
+                          >
+                            <span className="font-bold capitalize">
+                              {delivery.deliveryState}
+                            </span>{' '}
+                            · {delivery.channel} · {delivery.provider || 'local'}{' '}
+                            · {formatTimestamp(delivery.createdAt)}
+                            {delivery.payload?.title && (
+                              <span className="block text-ink-soft">
+                                {delivery.payload.title}
+                              </span>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="mt-2 text-xs text-ink-soft">
+                        No notification deliveries for this incident.
+                      </p>
+                    ))}
+                </div>
 
                 <div>
                   <p className="text-xs font-bold uppercase tracking-wider text-ink-soft">
