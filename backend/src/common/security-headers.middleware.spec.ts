@@ -51,7 +51,7 @@ describe('securityHeaders', () => {
   });
 
   it('sends HSTS on HTTPS requests', () => {
-    req.secure = true;
+    (req as unknown as { secure: boolean }).secure = true;
 
     securityHeaders(req, res, next);
 
@@ -69,7 +69,7 @@ describe('securityHeaders', () => {
   });
 
   it('uses the relaxed CSP only for API docs', () => {
-    req.path = '/api/docs';
+    (req as unknown as { path: string }).path = '/api/docs';
 
     securityHeaders(req, res, next);
 
