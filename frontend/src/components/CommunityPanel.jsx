@@ -54,6 +54,7 @@ export default function CommunityPanel({ area, location, profile, onProfileChang
   const [settings, setSettings] = useState({ name: '', status: 'active', plan: '' });
   const [transferPhone, setTransferPhone] = useState('');
   const [transferCandidate, setTransferCandidate] = useState(null);
+  const [subscriptionPlans, setSubscriptionPlans] = useState({});
   const [detail, setDetail] = useState(null);
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
@@ -305,6 +306,18 @@ export default function CommunityPanel({ area, location, profile, onProfileChang
       });
       await loadDetail(detail.id);
     }, `${plan} billing record created for ${detail.name}.`);
+  }
+
+  async function updateSubscription(id, body, message) {
+    await run(`update:${id}`, async () => {
+      await api(`/billing/subscriptions/${id}`, { method: 'PUT', body });
+      setSubscriptionPlans((current) => {
+        const next = { ...current };
+        delete next[id];
+        return next;
+      });
+      await loadDetail(detail.id);
+    }, message);
   }
 
   async function cancelSubscription(id) {
@@ -794,26 +807,85 @@ export default function CommunityPanel({ area, location, profile, onProfileChang
                     <ul className="mt-2 space-y-2">
                       {subscriptions.map((subscription) => {
                         const cancelKey = `cancel:${subscription.id}`;
+                        const updateKey = `update:${subscription.id}`;
+                        const selectedPlan =
+                          subscriptionPlans[subscription.id] ?? subscription.plan;
                         return (
                           <li
                             key={subscription.id}
-                            className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-ink/10 px-3 py-2 text-sm"
+                            className="space-y-2 rounded-xl border border-ink/10 px-3 py-2 text-sm"
                           >
-                            <span>
-                              {subscription.plan} | {subscription.status} | renews{' '}
-                              {new Date(
-                                subscription.renewalDate,
-                              ).toLocaleDateString('en-NG')}
-                            </span>
-                            {subscription.status === 'active' && (
-                              <button
-                                className="text-xs font-bold text-red-700 underline disabled:cursor-not-allowed disabled:no-underline disabled:text-ink-soft"
-                                disabled={Boolean(pending[cancelKey])}
-                                onClick={() => cancelSubscription(subscription.id)}
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span>
+                                {subscription.plan} | {subscription.status} | renews{' '}
+                                {new Date(
+                                  subscription.renewalDate,
+                                ).toLocaleDateString('en-NG')}
+                              </span>
+                              <span className="flex items-center gap-2">
+                                {subscription.status === 'cancelled' && (
+                                  <button
+                                    className="text-xs font-bold text-primary-dark underline disabled:cursor-not-allowed disabled:no-underline disabled:text-ink-soft"
+                                    disabled={Boolean(pending[updateKey])}
+                                    onClick={() =>
+                                      void updateSubscription(
+                                        subscription.id,
+                                        { status: 'active' },
+                                        'Subscription reactivated.',
+                                      )
+                                    }
+                                  >
+                                    {pending[updateKey] ? 'Working…' : 'Reactivate'}
+                                  </button>
+                                )}
+                                {subscription.status === 'active' && (
+                                  <button
+                                    className="text-xs font-bold text-red-700 underline disabled:cursor-not-allowed disabled:no-underline disabled:text-ink-soft"
+                                    disabled={Boolean(pending[cancelKey])}
+                                    onClick={() => cancelSubscription(subscription.id)}
+                                  >
+                                    {pending[cancelKey] ? 'Cancelling…' : 'Cancel'}
+                                  </button>
+                                )}
+                              </span>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <select
+                                aria-label={`Plan for subscription ${subscription.id}`}
+                                className="rounded-lg border border-ink/15 bg-white px-2 py-1 text-xs outline-none focus:ring-2 focus:ring-primary"
+                                value={selectedPlan}
+                                onChange={(e) =>
+                                  setSubscriptionPlans((current) => ({
+                                    ...current,
+                                    [subscription.id]: e.target.value,
+                                  }))
+                                }
                               >
-                                {pending[cancelKey] ? 'Cancelling…' : 'Cancel'}
+                                {['standard', 'premium', 'enterprise'].map((p) => (
+                                  <option key={p} value={p}>
+                                    {p}
+                                  </option>
+                                ))}
+                              </select>
+                              <button
+                                type="button"
+                                className="btn-outline text-xs"
+                                aria-label={`Update plan for subscription ${subscription.id}`}
+                                disabled={
+                                  Boolean(pending[updateKey]) ||
+                                  selectedPlan === subscription.plan
+                                }
+                                onClick={() =>
+                                  void updateSubscription(
+                                    subscription.id,
+                                    { plan: selectedPlan },
+                                    `Subscription plan changed to ${selectedPlan}.`,
+                                  )
+                                }
+                              >
+                                {pending[updateKey] ? 'Updating…' : 'Update plan'}
                               </button>
-                            )}
+                            </div>
                           </li>
                         );
                       })}
