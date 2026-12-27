@@ -13,6 +13,7 @@ import ComposerEvidence, { uploadStagedFiles } from '../components/ComposerEvide
 import DeliveriesPanel from '../components/DeliveriesPanel.jsx';
 import ModerationHistoryPanel from '../components/ModerationHistoryPanel.jsx';
 import AuditLogPanel from '../components/AuditLogPanel.jsx';
+import LeaderboardPanel from '../components/LeaderboardPanel.jsx';
 import WardPicker from '../components/WardPicker.jsx';
 import { QUICK_ACTIONS, confirmQuickAction } from '../lib/moderation.js';
 import SavedPlaces from '../components/SavedPlaces.jsx';
@@ -146,7 +147,6 @@ export default function Dashboard() {
     subscriptions: true,
     queue: false,
     detail: false,
-    leaderboard: false,
   });
   const [loaded, setLoaded] = useState({
     profile: false,
@@ -155,7 +155,6 @@ export default function Dashboard() {
     subscriptions: false,
     queue: false,
     detail: false,
-    leaderboard: false,
   });
   const [lastUpdated, setLastUpdated] = useState(null);
   const [notice, setNotice] = useState('');
@@ -179,8 +178,6 @@ export default function Dashboard() {
   const [mergeReason, setMergeReason] = useState('');
   const [mergeBusy, setMergeBusy] = useState(false);
   const [savedPlaces, setSavedPlaces] = useState(() => listSavedPlaces());
-  const [leaderboard, setLeaderboard] = useState([]);
-  const [leaderboardLoaded, setLeaderboardLoaded] = useState(false);
   const [inboxCursor, setInboxCursor] = useState(null);
   const [inboxLoadingMore, setInboxLoadingMore] = useState(false);
 
@@ -191,7 +188,6 @@ export default function Dashboard() {
     subscriptions: 0,
     queue: 0,
     detail: 0,
-    leaderboard: 0,
   });
   const mounted = useRef(true);
   const initialized = useRef(false);
@@ -544,23 +540,6 @@ export default function Dashboard() {
     [begin, isCurrent, markLoaded, setPanelError, setPanelLoading],
   );
 
-  const fetchLeaderboard = useCallback(async () => {
-    const id = begin('leaderboard');
-    setPanelLoading('leaderboard', true);
-    try {
-      const data = await api('/reports/leaderboard?radius=10&limit=20');
-      if (!isCurrent('leaderboard', id)) return;
-      setLeaderboard(Array.isArray(data) ? data : []);
-      setLeaderboardLoaded(true);
-      setPanelError('leaderboard', null);
-      markLoaded('leaderboard');
-    } catch (err) {
-      if (isCurrent('leaderboard', id)) setPanelError('leaderboard', err);
-    } finally {
-      if (isCurrent('leaderboard', id)) setPanelLoading('leaderboard', false);
-    }
-  }, [begin, isCurrent, markLoaded, setPanelError, setPanelLoading]);
-
   const loadDrafts = useCallback(async () => {
     try {
       setDrafts(await listDrafts());
@@ -652,11 +631,6 @@ export default function Dashboard() {
     worker.addEventListener('message', onMessage);
     return () => worker.removeEventListener('message', onMessage);
   }, [syncDraftQueue]);
-
-  useEffect(() => {
-    if (tab !== 'Leaderboard' || leaderboardLoaded) return;
-    void fetchLeaderboard();
-  }, [tab, leaderboardLoaded, fetchLeaderboard]);
 
   useEffect(() => {
     if (!profile?.id) return;
@@ -1888,52 +1862,7 @@ export default function Dashboard() {
               </div>
             )}
             {tab === 'Leaderboard' && (
-              <div className={panel}>
-                <h2 className="text-xl font-bold">{t('leader.title')}</h2>
-                <p className="mt-2 text-sm text-ink-soft">
-                  {t('leader.subtitle')}
-                </p>
-                <PanelError error={errors.leaderboard} onRetry={fetchLeaderboard} />
-                {loading.leaderboard && !leaderboardLoaded ? (
-                  <Skeleton label="Loading leaderboard" />
-                ) : leaderboard.length ? (
-                  <ol className="mt-5 divide-y divide-ink/10">
-                    {leaderboard.map((entry, index) => (
-                      <li
-                        key={entry.userId}
-                        className="flex items-center gap-4 py-3"
-                      >
-                        <span
-                          aria-hidden
-                          className={`grid size-9 shrink-0 place-items-center rounded-full text-sm font-black ${
-                            index < 3
-                              ? 'bg-primary-soft text-primary-dark'
-                              : 'bg-ink/5 text-ink-soft'
-                          }`}
-                        >
-                          {index + 1}
-                        </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate font-bold">
-                            {entry.displayName || 'Resident'}
-                          </span>
-                          <span className="block text-xs text-ink-soft">
-                            {entry.verifiedReports} {t('leader.verified')} ·{' '}
-                            {entry.confirmations} {t('leader.confirms')}
-                          </span>
-                        </span>
-                        <span className="text-lg font-black text-ink">
-                          {entry.score}
-                        </span>
-                      </li>
-                    ))}
-                  </ol>
-                ) : (
-                  <p className="mt-5 text-sm text-ink-soft">
-                    {t('leader.empty')}
-                  </p>
-                )}
-              </div>
+              <LeaderboardPanel primaryArea={nationalAreas[0]} />
             )}
             {tab === 'Preferences' && (
               <div className={`${panel} space-y-5`}>

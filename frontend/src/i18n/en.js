@@ -167,4 +167,11 @@ export const en = {
   'community.transferred': 'Community admin transferred to {name}.',
   'community.findAccount': 'Find account',
   'map.hazardsNote': 'Illustrative zones — not official warnings.',
+  'leader.scope': 'Area',
+  'leader.scopeNational': 'All Nigeria',
+  'leader.scopeState': 'My state',
+  'leader.scopeLga': 'My LGA',
+  'leader.window': 'Time window',
+  'leader.window7': 'Last 7 days',
+  'leader.window30': 'Last 30 days',
 };

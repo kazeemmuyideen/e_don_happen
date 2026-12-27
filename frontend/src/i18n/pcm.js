@@ -168,4 +168,11 @@ export const pcm = {
   'community.transferred': 'Community admin don transfer give {name}.',
   'community.findAccount': 'Find account',
   'map.hazardsNote': 'Illustrative zones — no be official warning.',
+  'leader.scope': 'Area',
+  'leader.scopeNational': 'All Nigeria',
+  'leader.scopeState': 'My state',
+  'leader.scopeLga': 'My LGA',
+  'leader.window': 'Time window',
+  'leader.window7': 'Last 7 days',
+  'leader.window30': 'Last 30 days',
 };

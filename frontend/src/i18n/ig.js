@@ -168,4 +168,11 @@ export const ig = {
   'community.transferred': 'E tinyere {name} onye njikwa obodo.',
   'community.findAccount': 'Chọọ akaụntụ',
   'map.hazardsNote': 'Mpaghara atụnyere ya — abụghị ngosi official.',
+  'leader.scope': 'Mpaghara',
+  'leader.scopeNational': 'Naijiria niile',
+  'leader.scopeState': 'Steeti m',
+  'leader.scopeLga': 'LGA m',
+  'leader.window': 'Oge',
+  'leader.window7': 'Ụbọchị 7 gara aga',
+  'leader.window30': 'Ụbọchị 30 gara aga',
 };

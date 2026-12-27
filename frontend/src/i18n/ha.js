@@ -168,4 +168,11 @@ export const ha = {
   'community.transferred': 'An canja shugabantar al\'umma ga {name}.',
   'community.findAccount': 'Nemi asusu',
   'map.hazardsNote': 'Filayen bayyana — ba ainiyar gargaɗa ba.',
+  'leader.scope': 'Yanki',
+  'leader.scopeNational': 'Duka Najeriya',
+  'leader.scopeState': 'Jihata ta',
+  'leader.scopeLga': 'LGA ta',
+  'leader.window': 'Lokaci',
+  'leader.window7': 'Kwanaki 7 da suka wuce',
+  'leader.window30': 'Kwanaki 30 da suka wuce',
 };

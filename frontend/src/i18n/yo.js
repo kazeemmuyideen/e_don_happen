@@ -168,4 +168,11 @@ export const yo = {
   'community.transferred': 'A ti fọwọ́ sí ìṣàkóso àwùjọ sí {name}.',
   'community.findAccount': 'Wa àkàọ̀ntì',
   'map.hazardsNote': 'Àwọn agbègbè àfiyesí — kì í ṣe àwọn ìkìlọ̀ tó tọ́.',
+  'leader.scope': 'Àgbègbè',
+  'leader.scopeNational': 'Gbogbo Nàìjíríà',
+  'leader.scopeState': 'Ìpínlẹ̀ mi',
+  'leader.scopeLga': 'LGA mi',
+  'leader.window': 'Àkókò',
+  'leader.window7': 'Ọjọ́ 7 sẹ́yìn',
+  'leader.window30': 'Ọjọ́ 30 sẹ́yìn',
 };
