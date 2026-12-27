@@ -30,6 +30,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useT } from '../i18n/index.jsx';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { api, isOfflineError, logout, session } from '../lib/api.js';
+import { FEED_WINDOWS, sinceForWindow } from '../lib/feed.js';
 import {
   enqueueDraft,
   flushDrafts,
@@ -130,6 +131,7 @@ export default function Dashboard() {
   const [preferencesPostcode, setPreferencesPostcode] = useState(null);
   const [radius, setRadius] = useState(5);
   const [category, setCategory] = useState('');
+  const [feedWindow, setFeedWindow] = useState('');
   const [tab, setTab] = useState('Nearby');
   const [reports, setReports] = useState([]);
   const [inbox, setInbox] = useState([]);
@@ -389,6 +391,7 @@ export default function Dashboard() {
     const validNationalAreas = nationalAreas.filter(hasResolvedPoint);
     const selectedAreas = validNationalAreas.length ? validNationalAreas : areas;
     const postcode = feedPostcode?.postcode || '';
+    const since = sinceForWindow(feedWindow);
     try {
       const requests = hasResolvedPoint(feedPostcode)
         ? [
@@ -425,6 +428,9 @@ export default function Dashboard() {
                 ...(category ? { category } : {}),
               }),
             ];
+      if (since) {
+        for (const query of requests) query.set('since', since);
+      }
       const batches = await Promise.all(
         requests.map(async (query) => {
           if (category && !query.has('category')) query.set('category', category);
@@ -447,7 +453,7 @@ export default function Dashboard() {
     } finally {
       if (isCurrent('feed', id)) setPanelLoading('feed', false);
     }
-  }, [areas, begin, category, feedPostcode, isCurrent, markLoaded, nationalAreas, radius, setPanelError, setPanelLoading]);
+  }, [areas, begin, category, feedPostcode, feedWindow, isCurrent, markLoaded, nationalAreas, radius, setPanelError, setPanelLoading]);
 
   const fetchInbox = useCallback(async () => {
     const id = begin('inbox');
@@ -1364,7 +1370,7 @@ export default function Dashboard() {
                   onPostcodeChange={setFeedPostcode}
                   postcodeLabel="Refine feed with a postcode"
                 />
-                <div className="grid gap-3 sm:grid-cols-2">
+                <div className="grid gap-3 sm:grid-cols-3">
                   <label className="text-xs font-bold">
                     Radius
                     <select
@@ -1390,6 +1396,21 @@ export default function Dashboard() {
                       {CATEGORIES.map((c) => (
                         <option key={c} value={c}>
                           {categoryMeta(c).label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="text-xs font-bold">
+                    Posted
+                    <select
+                      className={`${field} mt-2`}
+                      aria-label="Posted within"
+                      value={feedWindow}
+                      onChange={(e) => setFeedWindow(e.target.value)}
+                    >
+                      {FEED_WINDOWS.map((item) => (
+                        <option key={item.value} value={item.value}>
+                          {item.label}
                         </option>
                       ))}
                     </select>
