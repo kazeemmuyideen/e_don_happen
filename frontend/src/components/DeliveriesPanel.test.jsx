@@ -76,6 +76,34 @@ describe('DeliveriesPanel', () => {
     );
   });
 
+  it('requests delivery stats for the selected time window', async () => {
+    const user = userEvent.setup();
+    const statsPaths = [];
+    api.mockImplementation((path) => {
+      if (path.startsWith('/notifications/deliveries?'))
+        return Promise.resolve(pageOne);
+      if (path.startsWith('/notifications/stats')) {
+        statsPaths.push(path);
+        return Promise.resolve({ queued: 2 });
+      }
+      return Promise.resolve({});
+    });
+    renderPanel();
+
+    await screen.findByText('Flood alert');
+    await user.selectOptions(screen.getByLabelText('Stats window'), '7');
+
+    await waitFor(() =>
+      expect(
+        statsPaths.some((path) => path.startsWith('/notifications/stats?since=')),
+      ).toBe(true),
+    );
+    const last = statsPaths[statsPaths.length - 1];
+    const since = new URL(`http://localhost${last}`).searchParams.get('since');
+    expect(Number.isFinite(Date.parse(since))).toBe(true);
+    expect(Date.now() - Date.parse(since)).toBeGreaterThan(6 * 86_400_000);
+  });
+
   it('filters deliveries by recipient and incident/SOS id', async () => {
     const user = userEvent.setup();
     api.mockImplementation((path) => {

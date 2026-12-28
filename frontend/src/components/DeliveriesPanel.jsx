@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../lib/api.js';
+import { sinceForWindow } from '../lib/feed.js';
 import { useT } from '../i18n/index.jsx';
 
 const panel = 'rounded-3xl border border-ink/10 bg-white p-5 shadow-sm';
@@ -8,6 +9,12 @@ const field =
 
 const STATES = ['queued', 'sent', 'delivered', 'failed', 'acknowledged'];
 const CHANNELS = ['push', 'sms', 'email', 'voice', 'ussd'];
+const STAT_WINDOWS = [
+  { value: '', label: 'All time' },
+  { value: '1', label: 'Last 24 hours' },
+  { value: '7', label: 'Last 7 days' },
+  { value: '30', label: 'Last 30 days' },
+];
 
 function stateClasses(state) {
   if (state === 'failed') return 'bg-red-100 text-red-800';
@@ -33,6 +40,7 @@ export default function DeliveriesPanel() {
     recipientId: '',
     incidentIdOrSosId: '',
   });
+  const [statsWindow, setStatsWindow] = useState('');
   const [recipientDraft, setRecipientDraft] = useState('');
   const [correlationDraft, setCorrelationDraft] = useState('');
   const [loading, setLoading] = useState(true);
@@ -61,9 +69,13 @@ export default function DeliveriesPanel() {
       if (filters.recipientId) query.set('recipientId', filters.recipientId);
       if (filters.incidentIdOrSosId)
         query.set('incidentIdOrSosId', filters.incidentIdOrSosId);
+      const since = sinceForWindow(statsWindow);
+      const statsPath = since
+        ? `/notifications/stats?since=${encodeURIComponent(since)}`
+        : '/notifications/stats';
       const [list, counts] = await Promise.all([
         api(`/notifications/deliveries?${query}`),
-        api('/notifications/stats').catch(() => null),
+        api(statsPath).catch(() => null),
       ]);
       if (!mounted.current || generation.current !== id) return;
       setItems(Array.isArray(list?.data) ? list.data : []);
@@ -75,7 +87,7 @@ export default function DeliveriesPanel() {
     } finally {
       if (mounted.current && generation.current === id) setLoading(false);
     }
-  }, [page, filters]);
+  }, [page, filters, statsWindow]);
 
   useEffect(() => {
     void load();
@@ -176,7 +188,7 @@ export default function DeliveriesPanel() {
         </div>
       )}
 
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-3 sm:grid-cols-3">
         <label className="text-xs font-bold">
           State
           <select
@@ -203,6 +215,20 @@ export default function DeliveriesPanel() {
             {CHANNELS.map((channel) => (
               <option key={channel} value={channel}>
                 {channel}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="text-xs font-bold">
+          Stats window
+          <select
+            className={`${field} mt-1`}
+            value={statsWindow}
+            onChange={(event) => setStatsWindow(event.target.value)}
+          >
+            {STAT_WINDOWS.map((item) => (
+              <option key={item.value} value={item.value}>
+                {item.label}
               </option>
             ))}
           </select>
