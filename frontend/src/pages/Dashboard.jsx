@@ -30,7 +30,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useT } from '../i18n/index.jsx';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { api, isOfflineError, logout, session } from '../lib/api.js';
-import { FEED_WINDOWS, sinceForWindow } from '../lib/feed.js';
+import { FEED_WINDOWS, REPORT_STATES, sinceForWindow } from '../lib/feed.js';
 import {
   enqueueDraft,
   flushDrafts,
@@ -132,6 +132,7 @@ export default function Dashboard() {
   const [radius, setRadius] = useState(5);
   const [category, setCategory] = useState('');
   const [feedWindow, setFeedWindow] = useState('');
+  const [reportState, setReportState] = useState('');
   const [tab, setTab] = useState('Nearby');
   const [reports, setReports] = useState([]);
   const [inbox, setInbox] = useState([]);
@@ -428,8 +429,9 @@ export default function Dashboard() {
                 ...(category ? { category } : {}),
               }),
             ];
-      if (since) {
-        for (const query of requests) query.set('since', since);
+      for (const query of requests) {
+        if (since) query.set('since', since);
+        if (reportState) query.set('state', reportState);
       }
       const batches = await Promise.all(
         requests.map(async (query) => {
@@ -453,7 +455,7 @@ export default function Dashboard() {
     } finally {
       if (isCurrent('feed', id)) setPanelLoading('feed', false);
     }
-  }, [areas, begin, category, feedPostcode, feedWindow, isCurrent, markLoaded, nationalAreas, radius, setPanelError, setPanelLoading]);
+  }, [areas, begin, category, feedPostcode, feedWindow, isCurrent, markLoaded, nationalAreas, radius, reportState, setPanelError, setPanelLoading]);
 
   const fetchInbox = useCallback(async () => {
     const id = begin('inbox');
@@ -1370,7 +1372,7 @@ export default function Dashboard() {
                   onPostcodeChange={setFeedPostcode}
                   postcodeLabel="Refine feed with a postcode"
                 />
-                <div className="grid gap-3 sm:grid-cols-3">
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                   <label className="text-xs font-bold">
                     Radius
                     <select
@@ -1415,6 +1417,21 @@ export default function Dashboard() {
                       ))}
                     </select>
                   </label>
+                  <label className="text-xs font-bold">
+                    Verification
+                    <select
+                      className={`${field} mt-2`}
+                      aria-label="Verification state"
+                      value={reportState}
+                      onChange={(e) => setReportState(e.target.value)}
+                    >
+                      {REPORT_STATES.map((item) => (
+                        <option key={item.value} value={item.value}>
+                          {item.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
                 </div>
               </div>
             )}
@@ -1425,6 +1442,7 @@ export default function Dashboard() {
                 primary={feedPostcode}
                 radius={radius}
                 category={category}
+                state={reportState}
                 onOpenReport={openReport}
               />
             )}

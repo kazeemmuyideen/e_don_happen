@@ -46,6 +46,7 @@ export default function LiveMapPanel({
   primary = null,
   radius = 5,
   category = '',
+  state = '',
   onOpenReport,
 }) {
   const t = useT();
@@ -122,6 +123,9 @@ export default function LiveMapPanel({
                   ...(category ? { category } : {}),
                 }),
               ];
+      if (state) {
+        for (const query of queries) query.set('state', state);
+      }
       const batches = await Promise.all(
         queries.map(async (query) =>
           api(`/reports/map-points?${query}`, { signal: controller.signal }),
@@ -142,7 +146,7 @@ export default function LiveMapPanel({
     } finally {
       setLoading(false);
     }
-  }, [areaKey, category, locations, primary, primaryKey, radius]);
+  }, [areaKey, category, locations, primary, primaryKey, radius, state]);
 
   useEffect(() => {
     void load();

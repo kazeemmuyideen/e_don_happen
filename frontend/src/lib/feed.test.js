@@ -1,10 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import { FEED_WINDOWS, sinceForWindow } from './feed.js';
+import { FEED_WINDOWS, REPORT_STATES, sinceForWindow } from './feed.js';
 
 describe('feed time window', () => {
   it('offers an all-time default plus 24h, 7d and 30d windows', () => {
     expect(FEED_WINDOWS.map((item) => item.value)).toEqual(['', '1', '7', '30']);
     expect(FEED_WINDOWS[0].label).toBe('Any time');
+  });
+
+  it('lists the public verification states plus all-states', () => {
+    expect(REPORT_STATES.map((item) => item.value)).toEqual([
+      '',
+      'unverified',
+      'corroborated',
+      'verified',
+      'disputed',
+      'resolved',
+    ]);
   });
 
   it('returns undefined for an empty or invalid window', () => {
