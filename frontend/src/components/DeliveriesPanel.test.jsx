@@ -76,6 +76,40 @@ describe('DeliveriesPanel', () => {
     );
   });
 
+  it('filters deliveries by recipient and incident/SOS id', async () => {
+    const user = userEvent.setup();
+    api.mockImplementation((path) => {
+      if (path.startsWith('/notifications/deliveries?'))
+        return Promise.resolve(pageOne);
+      return Promise.resolve({});
+    });
+    renderPanel();
+
+    await screen.findByText('Flood alert');
+    await user.type(
+      screen.getByLabelText('Recipient ID'),
+      '11111111-2222-3333-4444-555555555555',
+    );
+    await user.type(
+      screen.getByLabelText('Incident / SOS ID'),
+      '66666666-2222-3333-4444-555555555555',
+    );
+    await user.click(screen.getByRole('button', { name: 'Apply lookup' }));
+
+    await waitFor(() => {
+      const calls = api.mock.calls.map(([path]) => path);
+      expect(
+        calls.some(
+          (path) =>
+            path.includes('recipientId=11111111-2222-3333-4444-555555555555') &&
+            path.includes(
+              'incidentIdOrSosId=66666666-2222-3333-4444-555555555555',
+            ),
+        ),
+      ).toBe(true);
+    });
+  });
+
   it('marks a delivery acknowledged', async () => {
     const user = userEvent.setup();
     api.mockImplementation((path, options) => {

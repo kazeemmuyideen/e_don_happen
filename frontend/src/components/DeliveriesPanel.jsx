@@ -27,7 +27,14 @@ export default function DeliveriesPanel() {
   const [items, setItems] = useState([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
-  const [filters, setFilters] = useState({ deliveryState: '', channel: '' });
+  const [filters, setFilters] = useState({
+    deliveryState: '',
+    channel: '',
+    recipientId: '',
+    incidentIdOrSosId: '',
+  });
+  const [recipientDraft, setRecipientDraft] = useState('');
+  const [correlationDraft, setCorrelationDraft] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -51,6 +58,9 @@ export default function DeliveriesPanel() {
       const query = new URLSearchParams({ page: String(page), limit: '20' });
       if (filters.deliveryState) query.set('deliveryState', filters.deliveryState);
       if (filters.channel) query.set('channel', filters.channel);
+      if (filters.recipientId) query.set('recipientId', filters.recipientId);
+      if (filters.incidentIdOrSosId)
+        query.set('incidentIdOrSosId', filters.incidentIdOrSosId);
       const [list, counts] = await Promise.all([
         api(`/notifications/deliveries?${query}`),
         api('/notifications/stats').catch(() => null),
@@ -74,6 +84,16 @@ export default function DeliveriesPanel() {
   function changeFilter(key, value) {
     setPage(1);
     setFilters((current) => ({ ...current, [key]: value }));
+  }
+
+  function applyLookup(event) {
+    event.preventDefault();
+    setPage(1);
+    setFilters((current) => ({
+      ...current,
+      recipientId: recipientDraft.trim(),
+      incidentIdOrSosId: correlationDraft.trim(),
+    }));
   }
 
   async function retryFailed() {
@@ -188,6 +208,33 @@ export default function DeliveriesPanel() {
           </select>
         </label>
       </div>
+
+      <form
+        className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end"
+        onSubmit={applyLookup}
+      >
+        <label className="text-xs font-bold">
+          Recipient ID
+          <input
+            className={`${field} mt-1`}
+            value={recipientDraft}
+            placeholder="UUID"
+            onChange={(event) => setRecipientDraft(event.target.value)}
+          />
+        </label>
+        <label className="text-xs font-bold">
+          Incident / SOS ID
+          <input
+            className={`${field} mt-1`}
+            value={correlationDraft}
+            placeholder="UUID"
+            onChange={(event) => setCorrelationDraft(event.target.value)}
+          />
+        </label>
+        <button type="submit" className="btn-outline text-sm">
+          Apply lookup
+        </button>
+      </form>
 
       {notice && (
         <p role="status" className="text-sm font-semibold text-primary-dark">
