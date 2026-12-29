@@ -48,6 +48,10 @@ export default function DeliveriesPanel() {
   const [notice, setNotice] = useState('');
   const [retrying, setRetrying] = useState(false);
   const [busyId, setBusyId] = useState('');
+  const [detailId, setDetailId] = useState('');
+  const [detail, setDetail] = useState(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [detailError, setDetailError] = useState('');
   const generation = useRef(0);
   const mounted = useRef(true);
 
@@ -122,6 +126,27 @@ export default function DeliveriesPanel() {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
       setRetrying(false);
+    }
+  }
+
+  async function toggleDetail(item) {
+    if (detailId === item.id) {
+      setDetailId('');
+      setDetail(null);
+      setDetailError('');
+      return;
+    }
+    setDetailId(item.id);
+    setDetail(null);
+    setDetailError('');
+    setDetailLoading(true);
+    try {
+      const data = await api(`/notifications/deliveries/${item.id}`);
+      setDetail(data);
+    } catch (err) {
+      setDetailError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setDetailLoading(false);
     }
   }
 
@@ -313,6 +338,50 @@ export default function DeliveriesPanel() {
                 >
                   {t('deliveries.markAck')}
                 </button>
+              )}
+              <button
+                type="button"
+                className="rounded-full border border-ink/15 px-2.5 py-1 text-xs font-bold disabled:opacity-40"
+                disabled={detailLoading && detailId === item.id}
+                onClick={() => void toggleDetail(item)}
+              >
+                {detailId === item.id ? 'Hide' : 'Details'}
+              </button>
+              {detailId === item.id && detailLoading && (
+                <p className="w-full text-xs text-ink-soft" role="status">
+                  Loading delivery…
+                </p>
+              )}
+              {detailId === item.id && detailError && (
+                <p className="w-full text-xs font-semibold text-red-700" role="alert">
+                  {detailError}
+                </p>
+              )}
+              {detailId === item.id && detail && (
+                <div className="w-full space-y-1 rounded-xl bg-ink/5 p-3 text-xs">
+                  <p className="font-mono break-all">
+                    Recipient {detail.recipientId}
+                  </p>
+                  {detail.incidentIdOrSosId && (
+                    <p className="font-mono break-all">
+                      Correlated {detail.incidentIdOrSosId}
+                    </p>
+                  )}
+                  {detail.payload?.body && <p>{detail.payload.body}</p>}
+                  <p>
+                    Push: {detail.pushState || 'none'} · attempts{' '}
+                    {detail.pushAttempts ?? 0}
+                    {detail.pushNextAttemptAt
+                      ? ` · next ${new Date(detail.pushNextAttemptAt).toLocaleString()}`
+                      : ''}
+                  </p>
+                  {detail.timestamps && (
+                    <p>Timestamps: {JSON.stringify(detail.timestamps)}</p>
+                  )}
+                  {detail.costMetadata && (
+                    <p>Cost: {JSON.stringify(detail.costMetadata)}</p>
+                  )}
+                </div>
               )}
             </li>
           ))}

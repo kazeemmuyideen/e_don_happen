@@ -138,6 +138,44 @@ describe('DeliveriesPanel', () => {
     });
   });
 
+  it('opens a delivery detail with recipient and provider metadata', async () => {
+    const user = userEvent.setup();
+    api.mockImplementation((path) => {
+      if (path.startsWith('/notifications/deliveries?'))
+        return Promise.resolve(pageOne);
+      if (
+        path === '/notifications/deliveries/11111111-2222-3333-4444-555555555555'
+      ) {
+        return Promise.resolve({
+          ...pageOne.data[0],
+          recipientId: 'u-9',
+          incidentIdOrSosId: 'inc-9',
+          pushState: 'sent',
+          pushAttempts: 2,
+          timestamps: { sentAt: '2026-01-01T10:05:00Z' },
+          payload: { title: 'Flood alert', body: 'Water on the road.' },
+        });
+      }
+      return Promise.resolve({});
+    });
+    renderPanel();
+
+    await screen.findByText('Flood alert');
+    await user.click(screen.getByRole('button', { name: 'Details' }));
+
+    expect(await screen.findByText(/u-9/)).toBeInTheDocument();
+    expect(screen.getByText(/Water on the road/)).toBeInTheDocument();
+    expect(screen.getByText(/sentAt/)).toBeInTheDocument();
+    expect(
+      api,
+    ).toHaveBeenCalledWith(
+      '/notifications/deliveries/11111111-2222-3333-4444-555555555555',
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Hide' }));
+    expect(screen.queryByText(/u-9/)).not.toBeInTheDocument();
+  });
+
   it('marks a delivery acknowledged', async () => {
     const user = userEvent.setup();
     api.mockImplementation((path, options) => {
