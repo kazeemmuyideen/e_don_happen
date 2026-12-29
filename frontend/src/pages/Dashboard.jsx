@@ -1772,7 +1772,7 @@ export default function Dashboard() {
             {tab === 'Operations' && moderator && (
               <>
                 <AnalyticsPanel role={profile?.role} />
-                <OpsPanel />
+                <OpsPanel superAdmin={superAdmin} />
                 <ModerationHistoryPanel moderatorId={profile?.id} role={profile?.role} />
                 {superAdmin && <AuditLogPanel />}
                 {superAdmin && <DeliveriesPanel />}

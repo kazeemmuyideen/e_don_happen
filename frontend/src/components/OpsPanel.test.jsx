@@ -7,12 +7,13 @@ vi.mock('../lib/api.js', () => ({ api: vi.fn() }));
 
 const incident = {
   id: 'inc-1',
-  canonicalCategory: 'flooding',
+  canonicalCategory: 'weather',
   summary: 'Market drain overflow affecting two streets.',
   severity: 'High',
   status: 'Open',
   verificationState: 'Unverified',
   reportLinks: [],
+  canonicalLocation: { type: 'Point', coordinates: [3.37, 6.51] },
   firstSeenAt: '2026-01-01T00:00:00Z',
   lastUpdatedAt: '2026-01-01T00:00:00Z',
 };
@@ -123,6 +124,68 @@ describe('OpsPanel', () => {
         body: { decision: 'approved', reason: 'Incorrect removal.' },
       }),
     );
+  });
+
+  it('queues a super-admin incident alert to matching subscribers', async () => {
+    const user = userEvent.setup();
+    const base = api.getMockImplementation();
+    api.mockImplementation((path, options) => {
+      if (path === '/notifications/enqueue' && options?.method === 'POST')
+        return Promise.resolve([
+          {
+            deliveryId: 'd1',
+            channel: 'push',
+            recipientId: 'u1',
+            status: 'enqueued',
+          },
+          {
+            deliveryId: '',
+            channel: 'sms',
+            recipientId: 'u2',
+            status: 'skipped_duplicate',
+          },
+        ]);
+      return base(path, options);
+    });
+    render(<OpsPanel superAdmin />);
+
+    await screen.findByText(/Market drain overflow/i);
+    expect(
+      screen.getByRole('button', { name: 'Send alert' }),
+    ).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText('Alert title'), 'Drain overflow update');
+    await user.type(
+      screen.getByLabelText('Alert message'),
+      'Avoid the market road until noon.',
+    );
+    await user.selectOptions(screen.getByLabelText('Alert priority'), 'high');
+    await user.click(screen.getByRole('button', { name: 'Send alert' }));
+
+    await waitFor(() =>
+      expect(api).toHaveBeenCalledWith('/notifications/enqueue', {
+        method: 'POST',
+        body: {
+          incidentIdOrSosId: 'inc-1',
+          category: 'weather',
+          latitude: 6.51,
+          longitude: 3.37,
+          priority: 'high',
+          title: 'Drain overflow update',
+          body: 'Avoid the market road until noon.',
+        },
+      }),
+    );
+    expect(
+      await screen.findByText('Alert queued for 1 subscriber(s).'),
+    ).toBeInTheDocument();
+  });
+
+  it('hides the alert composer from moderators', () => {
+    render(<OpsPanel />);
+    expect(
+      screen.queryByRole('button', { name: 'Send alert' }),
+    ).not.toBeInTheDocument();
   });
 
   it('loads notification deliveries for an incident', async () => {

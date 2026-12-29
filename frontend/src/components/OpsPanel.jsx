@@ -52,7 +52,7 @@ function shortId(id) {
   return id?.slice(0, 8) || 'unknown';
 }
 
-export default function OpsPanel() {
+export default function OpsPanel({ superAdmin = false }) {
   const [reports, setReports] = useState(null);
   const [notifications, setNotifications] = useState(null);
   const [incidents, setIncidents] = useState(null);
@@ -64,6 +64,7 @@ export default function OpsPanel() {
   const [incidentEdits, setIncidentEdits] = useState({});
   const [linkSelections, setLinkSelections] = useState({});
   const [appealReasons, setAppealReasons] = useState({});
+  const [alertDrafts, setAlertDrafts] = useState({});
   const [incidentDeliveries, setIncidentDeliveries] = useState({});
   const [deliveryLoadingId, setDeliveryLoadingId] = useState('');
   const [busy, setBusy] = useState(false);
@@ -260,6 +261,59 @@ export default function OpsPanel() {
         }),
       'Report unlinked from the incident.',
     );
+  }
+
+  function updateAlertDraft(incidentId, patch) {
+    setAlertDrafts((current) => ({
+      ...current,
+      [incidentId]: {
+        title: '',
+        body: '',
+        priority: 'normal',
+        ...current[incidentId],
+        ...patch,
+      },
+    }));
+  }
+
+  async function sendAlert(incident) {
+    const draft = alertDrafts[incident.id] || {
+      title: '',
+      body: '',
+      priority: 'normal',
+    };
+    const coords = incident.canonicalLocation?.coordinates;
+    await run(async () => {
+      if (!draft.title.trim() || !draft.body.trim())
+        throw new Error('Enter an alert title and message.');
+      if (!Array.isArray(coords) || coords.length !== 2)
+        throw new Error('This incident has no location to alert around.');
+      const results = await api('/notifications/enqueue', {
+        method: 'POST',
+        body: {
+          incidentIdOrSosId: incident.id,
+          category: incident.canonicalCategory,
+          latitude: Number(coords[1]),
+          longitude: Number(coords[0]),
+          priority: draft.priority,
+          title: draft.title.trim(),
+          body: draft.body.trim(),
+        },
+      });
+      const enqueued = (Array.isArray(results) ? results : []).filter(
+        (result) => result.status === 'enqueued',
+      ).length;
+      setAlertDrafts((current) => {
+        const next = { ...current };
+        delete next[incident.id];
+        return next;
+      });
+      setNotice(
+        enqueued
+          ? `Alert queued for ${enqueued} subscriber(s).`
+          : 'No matching subscriptions for this alert.',
+      );
+    });
   }
 
   async function loadIncidentDeliveries(incidentId) {
@@ -491,6 +545,11 @@ export default function OpsPanel() {
           queue.map((incident) => {
             const edit = editFor(incident);
             const alreadyLinked = linkedIds(incident);
+            const alertDraft = alertDrafts[incident.id] || {
+              title: '',
+              body: '',
+              priority: 'normal',
+            };
             return (
               <article
                 key={incident.id}
@@ -578,6 +637,76 @@ export default function OpsPanel() {
                     </button>
                   ))}
                 </div>
+
+                {superAdmin && (
+                  <form
+                    className="space-y-2 rounded-2xl border border-dashed border-primary/40 bg-primary-soft/30 p-3"
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      void sendAlert(incident);
+                    }}
+                  >
+                    <p className="text-xs font-bold uppercase tracking-wider text-ink-soft">
+                      Notify subscribers
+                    </p>
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      <label className="text-xs font-bold">
+                        Alert title
+                        <input
+                          className={`${field} mt-1`}
+                          maxLength={120}
+                          value={alertDraft.title}
+                          onChange={(event) =>
+                            updateAlertDraft(incident.id, {
+                              title: event.target.value,
+                            })
+                          }
+                        />
+                      </label>
+                      <label className="text-xs font-bold">
+                        Alert priority
+                        <select
+                          className={`${field} mt-1`}
+                          value={alertDraft.priority}
+                          onChange={(event) =>
+                            updateAlertDraft(incident.id, {
+                              priority: event.target.value,
+                            })
+                          }
+                        >
+                          {['low', 'normal', 'high', 'critical'].map(
+                            (priority) => (
+                              <option key={priority} value={priority}>
+                                {priority}
+                              </option>
+                            ),
+                          )}
+                        </select>
+                      </label>
+                    </div>
+                    <label className="text-xs font-bold">
+                      Alert message
+                      <textarea
+                        className={`${field} mt-1`}
+                        rows={2}
+                        maxLength={500}
+                        value={alertDraft.body}
+                        onChange={(event) =>
+                          updateAlertDraft(incident.id, {
+                            body: event.target.value,
+                          })
+                        }
+                      />
+                    </label>
+                    <button
+                      type="submit"
+                      className="btn-primary text-xs"
+                      disabled={busy}
+                    >
+                      {busy ? 'Sending…' : 'Send alert'}
+                    </button>
+                  </form>
+                )}
 
                 {incident.reportLinks?.length > 0 && (
                   <ul className="space-y-1 text-xs">
