@@ -5,6 +5,7 @@ import 'leaflet/dist/leaflet.css';
 import { api } from '../lib/api.js';
 import { AREAS, areaQuery } from '../data/areas.js';
 import { ALL_HAZARDS, HAZARD_COLORS } from '../data/hazards.js';
+import { reverseLookup } from '../lib/geography.js';
 
 const STATE_COLORS = {
   verified: '#15803d',
@@ -54,6 +55,7 @@ export default function LiveMapPanel({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [focus, setFocus] = useState(null);
+  const [reverse, setReverse] = useState(null);
   const [updatedAt, setUpdatedAt] = useState(null);
   const [showHazards, setShowHazards] = useState(false);
   const mapNodeRef = useRef(null);
@@ -202,7 +204,24 @@ export default function LiveMapPanel({
     mapRef.current = map;
     const initial = centersRef.current[0];
     if (initial) map.setView([initial.latitude, initial.longitude], 11);
+    let cancelled = false;
+    map.on('click', (event) => {
+      const lat = Number(event.latlng.lat.toFixed(6));
+      const lng = Number(event.latlng.lng.toFixed(6));
+      setReverse({ status: 'loading' });
+      reverseLookup(lat, lng)
+        .then((data) => {
+          if (cancelled) return;
+          setReverse(
+            data?.lga ? { status: 'ok', lga: data.lga } : { status: 'none' },
+          );
+        })
+        .catch(() => {
+          if (!cancelled) setReverse({ status: 'error' });
+        });
+    });
     return () => {
+      cancelled = true;
       map.remove();
       mapRef.current = null;
       markerLayerRef.current = null;
@@ -367,6 +386,37 @@ export default function LiveMapPanel({
               </>
             )}
           </div>
+          <p className="mt-1 text-[11px] text-ink-soft">
+            Tap empty map space to look up the nearest LGA.
+          </p>
+          {reverse && (
+            <div
+              role="status"
+              className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-ink/10 bg-canvas px-3 py-2 text-xs"
+            >
+              <span>
+                {reverse.status === 'loading' && 'Finding the nearest area…'}
+                {reverse.status === 'ok' && (
+                  <>
+                    Nearest LGA:{' '}
+                    <strong>{reverse.lga.name}</strong> ({reverse.lga.code}) ·
+                    state {reverse.lga.stateCode}
+                  </>
+                )}
+                {reverse.status === 'none' &&
+                  'No LGA within 25 km of that point.'}
+                {reverse.status === 'error' &&
+                  'Could not look up that location. Try again.'}
+              </span>
+              <button
+                type="button"
+                className="btn-ghost text-xs"
+                onClick={() => setReverse(null)}
+              >
+                Clear
+              </button>
+            </div>
+          )}
           {focus && (
             <div className="mt-4 rounded-2xl border border-ink/10 bg-canvas p-4">
               <div className="flex items-center justify-between gap-3">

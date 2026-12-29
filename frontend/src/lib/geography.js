@@ -43,6 +43,12 @@ export function searchGeography(query, limit = 20, signal) {
   );
 }
 
+export function reverseLookup(latitude, longitude, maxDistanceKm = 25) {
+  return api(
+    `/geography/reverse?lat=${encodeURIComponent(latitude)}&lng=${encodeURIComponent(longitude)}&maxDistanceKm=${encodeURIComponent(maxDistanceKm)}`,
+  );
+}
+
 export function toNationalArea(lga, state) {
   return {
     stateCode: lga.stateCode,

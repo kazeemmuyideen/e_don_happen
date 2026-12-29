@@ -4,6 +4,7 @@ import {
   clearGeographyCache,
   fetchLgas,
   fetchStates,
+  reverseLookup,
   toNationalArea,
 } from './geography.js';
 
@@ -34,6 +35,17 @@ describe('geography client', () => {
       { id: '24-11', name: 'Ikeja' },
     ]);
     expect(api).toHaveBeenCalledWith('/geography/states/24/lgas');
+  });
+
+  it('looks up the nearest LGA for a coordinate', async () => {
+    api.mockResolvedValue({ lga: { id: '24-11', name: 'Ikeja' } });
+
+    await expect(reverseLookup(6.6, 3.35)).resolves.toEqual({
+      lga: { id: '24-11', name: 'Ikeja' },
+    });
+    expect(api).toHaveBeenCalledWith(
+      '/geography/reverse?lat=6.6&lng=3.35&maxDistanceKm=25',
+    );
   });
 
   it('normalizes an LGA into a profile selection', () => {
