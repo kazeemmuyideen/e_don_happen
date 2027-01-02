@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import AccountDataPanel from './AccountDataPanel.jsx';
 import { api, clearSession } from '../lib/api.js';
@@ -73,6 +73,30 @@ describe('AccountDataPanel', () => {
     expect(disablePush).toHaveBeenCalledTimes(1);
     expect(clearSession).toHaveBeenCalledTimes(1);
     expect(onDeleted).toHaveBeenCalledTimes(1);
+  });
+
+  it('pauses the account, clears the session and signs out', async () => {
+    const user = userEvent.setup();
+    const onDeactivated = vi.fn();
+    api.mockResolvedValue({ accountStatus: 'deactivated' });
+
+    render(<AccountDataPanel onDeactivated={onDeactivated} />);
+    await user.click(screen.getByRole('button', { name: /pause my account/i }));
+
+    expect(
+      screen.getByText(/admin can reactivate/i),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /^pause account$/i }));
+
+    await waitFor(() =>
+      expect(api).toHaveBeenCalledWith('/auth/deactivate', {
+        method: 'POST',
+      }),
+    );
+    expect(disablePush).toHaveBeenCalledTimes(1);
+    expect(clearSession).toHaveBeenCalledTimes(1);
+    expect(onDeactivated).toHaveBeenCalledTimes(1);
   });
 
   it('reports delete failures and keeps the session', async () => {

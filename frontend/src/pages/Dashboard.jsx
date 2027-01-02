@@ -2067,6 +2067,7 @@ export default function Dashboard() {
                   onNotice={showNotice}
                   onError={setActionError}
                   onDeleted={() => navigate('/login', { replace: true })}
+                  onDeactivated={() => navigate('/login', { replace: true })}
                 />
               </div>
             )}
